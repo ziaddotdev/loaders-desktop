@@ -15,6 +15,7 @@ import app.loaders.ui.SettingsPage
 import app.loaders.ui.uiStrings
 import java.awt.Desktop
 import java.io.File
+import kotlin.concurrent.thread
 import javax.swing.JFileChooser
 import javax.swing.UIManager
 
@@ -157,6 +158,7 @@ class AppState {
         if (bootstrapped) return
         bootstrapped = true
         if (tools.ready()) {
+            thread(name = "deno-bootstrap", isDaemon = true) { tools.ensureDeno() }
             toolState.value = ToolState.READY
             return
         }

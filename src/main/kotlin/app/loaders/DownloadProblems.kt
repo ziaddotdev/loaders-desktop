@@ -3,7 +3,7 @@ package app.loaders
 import java.io.File
 
 /** What actually went wrong, worked out from the engine's own words. */
-enum class ProblemKind { NO_SPACE, NOT_WRITABLE, UNKNOWN }
+enum class ProblemKind { NO_SPACE, NOT_WRITABLE, REFUSED, UNKNOWN }
 
 object DownloadProblems {
 
@@ -18,6 +18,9 @@ object DownloadProblems {
                 "not enough free space" in text || "disk full" in text || "disk quota" in text -> ProblemKind.NO_SPACE
             "permission denied" in text || "eacces" in text || "access is denied" in text ||
                 "read-only file system" in text || "readonly file system" in text -> ProblemKind.NOT_WRITABLE
+            "http error 403" in text || "403: forbidden" in text || "http error 401" in text ||
+                "http error 410" in text || "unable to download video data" in text ||
+                "signature" in text && "failed" in text -> ProblemKind.REFUSED
             else -> ProblemKind.UNKNOWN
         }
     }
@@ -29,6 +32,7 @@ object DownloadProblems {
     fun human(kind: ProblemKind, s: Strings, dir: File): String = when (kind) {
         ProblemKind.NO_SPACE -> s.problemNoSpace.replace("{folder}", dir.absolutePath)
         ProblemKind.NOT_WRITABLE -> s.problemNotWritable.replace("{folder}", dir.absolutePath)
+        ProblemKind.REFUSED -> s.problemRefused.replace("{path}", AppPaths.logFile.absolutePath)
         ProblemKind.UNKNOWN -> s.problemUnknown.replace("{path}", AppPaths.logFile.absolutePath)
     }
 

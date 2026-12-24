@@ -40,6 +40,14 @@ object CrashGuard {
         null
     }
 
+    /** Writes a failure to the log without putting anything in front of the user. */
+    fun log(tag: String, error: Throwable) {
+        runCatching {
+            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+            AppPaths.logFile.appendText("\n--- $stamp  $tag ---\n${error.message}\n")
+        }
+    }
+
     fun report(error: Throwable) {
         val path = runCatching { writeLog(error) }.getOrElse { AppPaths.logFile.absolutePath }
         runCatching { showDialog(path) }

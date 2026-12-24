@@ -30,6 +30,39 @@ class Toolchain(private val binDir: File) {
 
     fun ready(): Boolean = ytDlp() != null && ffmpeg() != null
 
+    /** The JavaScript runtime yt-dlp needs to solve YouTube signatures. */
+    fun deno(): File? = find("deno")
+
+    /**
+     * Fetches deno next to the other tools. Best effort on purpose: a machine without
+     * it downloads exactly as it does today, and the failure only goes to the log.
+     */
+    fun ensureDeno() {
+        if (deno() != null) return
+        runCatching {
+            val target = File(binDir, exeName("deno"))
+            val url = if (isWindows) {
+                "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip"
+            } else {
+                "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip"
+            }
+            val zip = File(binDir, "deno.zip")
+            download(url, zip) { }
+            ZipInputStream(zip.inputStream().buffered()).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory && entry.name == exeName("deno")) {
+                        target.outputStream().use { out -> zis.copyTo(out) }
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+            zip.delete()
+            if (!isWindows) target.setExecutable(true)
+        }.onFailure { CrashGuard.log("deno bootstrap", it) }
+    }
+
     private fun find(base: String): File? {
         val name = exeName(base)
         val local = File(binDir, name)
@@ -84,6 +117,7 @@ class Toolchain(private val binDir: File) {
                     throw IOException("ffmpeg not found on PATH")
                 }
             }
+            ensureDeno()
             onStage(Stage.READY, 1f)
         } catch (t: Throwable) {
             onStage(Stage.FAILED, 0f)

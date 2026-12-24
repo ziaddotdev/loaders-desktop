@@ -189,6 +189,10 @@ class Engine(private val tools: Toolchain) {
             command += "--ffmpeg-location"
             command += ffmpeg.absolutePath
         }
+        tools.deno()?.let { runtime ->
+            command += "--js-runtimes"
+            command += "deno:${runtime.absolutePath}"
+        }
         if (AppPaths.isWindows) command += "--windows-filenames"
         if (!selector.isNullOrBlank()) {
             task.resolvedFormat.value = selector
