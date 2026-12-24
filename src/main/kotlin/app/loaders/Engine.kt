@@ -145,7 +145,10 @@ class Engine(private val tools: Toolchain) {
             "--progress",
             "--no-simulate",
             "--encoding", "utf-8",
-            "--retries", "5",
+            "--socket-timeout", "25",
+            "--retries", "3",
+            "--fragment-retries", "3",
+            "--concurrent-fragments", "4",
             "--progress-template",
             "LOADERS|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|" +
                 "%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress._percent_str)s",
@@ -161,7 +164,18 @@ class Engine(private val tools: Toolchain) {
             command += ffmpeg.absolutePath
         }
         if (AppPaths.isWindows) command += "--windows-filenames"
-        command += task.quality.args
+        // Probe first, then run the exact stream ids the phone would run. When the
+        // probe comes back empty (a direct media URL, an unsupported site) the
+        // quality's own expression stays as the fallback.
+        val selector = runCatching { Formats.selector(Formats.probe(ytDlp, task.url), task.quality.id) }
+            .getOrNull()
+        if (!selector.isNullOrBlank()) {
+            task.resolvedFormat.value = selector
+            command += listOf("-f", selector)
+        } else {
+            command += listOf("-f", task.quality.args[1])
+        }
+        command += task.quality.extraArgs
         command += task.url
 
         try {
