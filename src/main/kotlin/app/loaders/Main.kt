@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +68,7 @@ fun main(args: Array<String>) {
                 exitApplication()
             },
             title = "LOADERS",
+            icon = appIcon(),
             state = rememberWindowState(width = 1120.dp, height = 780.dp),
         ) {
             val arabic = state.lang.value == Lang.AR
@@ -94,6 +97,11 @@ fun main(args: Array<String>) {
     }
 }
 
+private fun appIcon(): androidx.compose.ui.graphics.painter.Painter? = runCatching {
+    val bytes = object {}.javaClass.getResourceAsStream("/icon.png")?.readBytes() ?: return null
+    BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
+}.getOrNull()
+
 @Composable
 private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
     Column(
@@ -109,7 +117,7 @@ private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
             fontWeight = FontWeight.Bold,
             fontSize = 20.sp,
             letterSpacing = 4.sp,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.padding(start = Space.sm, bottom = Space.lg),
         )
         RailItem(Icons.Outlined.Home, strings.navHome, state.destination.value == Destination.HOME) {
@@ -130,7 +138,7 @@ private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
         }
         Spacer(Modifier.weight(1f))
         Text(
-            text = if (state.lang.value == Lang.AR) "الإصدار 0.2.0" else "Version 0.2.0",
+            text = if (state.lang.value == Lang.AR) "الإصدار " + app.loaders.ui.ltr("0.2.0") else "Version 0.2.0",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = Space.sm),
@@ -140,8 +148,8 @@ private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
 
 @Composable
 private fun RailItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val container = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-    val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val container = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+    val content = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

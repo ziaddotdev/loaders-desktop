@@ -45,19 +45,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.loaders.ui.Bg
+import app.loaders.ui.Card
+import app.loaders.ui.CardHi
+import app.loaders.ui.Danger
+import app.loaders.ui.Gold
+import app.loaders.ui.GoldDeep
+import app.loaders.ui.Good
+import app.loaders.ui.Ink
+import app.loaders.ui.Line
+import app.loaders.ui.TextDim
+import app.loaders.ui.TextMain
 import java.io.File
-
-val Gold = Color(0xFFFFD400)
-val GoldDeep = Color(0xFF332C08)
-val Ink = Color(0xFF171717)
-val Bg = Color(0xFF101010)
-val Card = Color(0xFF161616)
-val CardHi = Color(0xFF242424)
-val Line = Color(0xFF34322E)
-val TextMain = Color(0xFFF5F5F5)
-val TextDim = Color(0xFFBEBAB0)
-val Danger = Color(0xFFFFB4AB)
-val Good = Color(0xFF5EE096)
 
 @Composable
 fun LoadersApp(state: AppState, showInput: Boolean = true) {

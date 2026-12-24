@@ -46,9 +46,9 @@ object Specs {
     val DialogMaxWidth = 520.dp
 }
 
-val Gold: Color @Composable get() = MaterialTheme.colorScheme.primary
-val GoldDeep: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
-val Ink: Color @Composable get() = MaterialTheme.colorScheme.onPrimary
+val Gold: Color @Composable get() = MaterialTheme.colorScheme.secondary
+val GoldDeep: Color @Composable get() = MaterialTheme.colorScheme.secondaryContainer
+val Ink: Color @Composable get() = MaterialTheme.colorScheme.onSecondary
 val Bg: Color @Composable get() = MaterialTheme.colorScheme.background
 val Card: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
 val CardHi: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -146,8 +146,8 @@ fun SwitchRow(
             checked = checked,
             onCheckedChange = onChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                checkedTrackColor = MaterialTheme.colorScheme.secondary,
             ),
         )
     }
@@ -184,7 +184,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(value)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp)),
+                    .background(MaterialTheme.colorScheme.secondary, RoundedCornerShape(3.dp)),
             )
         }
     }

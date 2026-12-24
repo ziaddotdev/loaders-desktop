@@ -46,7 +46,7 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
         LoadersCard {
             Row(Modifier.padding(Space.md), verticalAlignment = Alignment.CenterVertically) {
                 Text(s.updatesCurrent, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                Text("v$APP_VERSION", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                Text("v$APP_VERSION", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
             }
             Divider()
             Column(Modifier.padding(Space.md)) {
@@ -57,7 +57,7 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                             Text(
                                 s.updatesAvailable.replace("{v}", info.version),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.secondary,
                             )
                             if (info.notes.isNotBlank()) {
                                 Spacer(Modifier.height(Space.xs))
@@ -121,8 +121,8 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                         },
                         enabled = check != CheckState.CHECKING && check != CheckState.DOWNLOADING,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
                         ),
                         shape = PillShape,
                     ) {
