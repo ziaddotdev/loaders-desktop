@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "app.loaders"
-version = "0.7.1"
+version = "0.7.2"
 
 val skikoVersion = providers.gradleProperty("skiko.version").getOrElse("0.8.18")
 
@@ -29,7 +29,7 @@ compose.desktop {
 
         nativeDistributions {
             packageName = "LOADERS"
-            packageVersion = "0.7.1"
+            packageVersion = "0.7.2"
             description = "LOADERS - video downloader"
             vendor = "LOADERS"
             windows {

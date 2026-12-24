@@ -373,6 +373,14 @@ class AppState {
         }.apply { isDaemon = true }.start()
     }
 
+    /** Downloads that would be cut off by quitting right now. */
+    fun runningCount(): Int = tasks.count {
+        it.status.value == TaskStatus.QUEUED ||
+            it.status.value == TaskStatus.DOWNLOADING ||
+            it.status.value == TaskStatus.MERGING ||
+            it.status.value == TaskStatus.SUBTITLES
+    }
+
     fun shutdown() {
         tasks.forEach { task ->
             runCatching { task.process?.destroy() }

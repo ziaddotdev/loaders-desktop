@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import app.loaders.AppState
 import app.loaders.TaskStatus
-import app.loaders.Toolchain
 import app.loaders.updates.APP_VERSION
 import app.loaders.updates.ReleaseInfo
 import app.loaders.updates.Releases
@@ -39,8 +36,6 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
     var check by remember { mutableStateOf(CheckState.IDLE) }
     var release by remember { mutableStateOf<ReleaseInfo?>(null) }
     var message by remember { mutableStateOf("") }
-    val toolchain = remember { Toolchain(app.loaders.AppPaths.binDir) }
-    var toolsBusy by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader(s.updatesApp)
@@ -159,33 +154,6 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
             }
         }
 
-        SectionHeader(s.enginesTitle)
-        LoadersCard {
-            NavRow(
-                Icons.Outlined.SystemUpdate,
-                s.enginesUpdate,
-                "${s.enginesYtDlp}: ${toolchain.ytDlp()?.name ?: "—"} · ${s.enginesFfmpeg}: ${toolchain.ffmpeg()?.name ?: "—"}",
-            ) {
-                if (!toolsBusy) {
-                    toolsBusy = true
-                    state.updateEngines()
-                }
-            }
-            if (state.toolState.value == app.loaders.ToolState.FETCHING) {
-                Column(Modifier.padding(horizontal = Space.md, vertical = Space.xs)) {
-                    ProgressBar(state.toolProgress.value)
-                    Spacer(Modifier.height(Space.xxs))
-                    Text(
-                        "${(state.toolProgress.value * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (state.toolState.value == app.loaders.ToolState.READY) {
-                toolsBusy = false
-            }
-        }
         Spacer(Modifier.height(Space.sm))
         Text(s.updatesPrivacy, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(Space.sm))
