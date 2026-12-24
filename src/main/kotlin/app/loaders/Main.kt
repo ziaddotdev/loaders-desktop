@@ -266,10 +266,14 @@ private fun RailItem(
             .clickable(onClick = onClick)
             .padding(horizontal = Space.sm, vertical = Space.xs + 2.dp),
     ) {
-        if (badgeCount > 0) {
-            app.loaders.ui.DownloadsActivityBadge(count = badgeCount)
-        } else {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+        // One fixed slot for both states, so the label never shifts when the
+        // indicator replaces the icon.
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            if (badgeCount > 0) {
+                app.loaders.ui.DownloadsActivityBadge(count = badgeCount, slot = 20.dp)
+            } else {
+                Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+            }
         }
         Spacer(Modifier.width(Space.sm))
         Text(label, style = MaterialTheme.typography.labelLarge, color = content)
