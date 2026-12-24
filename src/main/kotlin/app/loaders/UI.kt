@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -281,19 +282,27 @@ private fun FormatPanel(state: AppState, s: Strings) {
         val formats = state.formats.filter { if (audioMode) it.audioOnly else it.hasVideo }
         if (formats.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 168.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                formats.forEach { item ->
-                    FormatRow(
-                        title = item.height?.let { "${it}p" } ?: (item.note ?: item.ext),
-                        detail = formatDetail(item),
-                        selected = manual?.id == item.id,
-                    ) { state.pickFormat(item) }
+            // Every stream has to be reachable: the list grows with the window up to
+            // a point, then scrolls on its own themed scrollbar.
+            val formatState = rememberLazyListState()
+            Box(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                LazyColumn(
+                    state = formatState,
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(formats, key = { it.id }) { item ->
+                        FormatRow(
+                            title = item.height?.let { "${it}p" } ?: (item.note ?: item.ext),
+                            detail = formatDetail(item),
+                            selected = manual?.id == item.id,
+                        ) { state.pickFormat(item) }
+                    }
                 }
+                LoadersScrollbar(
+                    adapter = androidx.compose.foundation.rememberScrollbarAdapter(formatState),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                )
             }
         }
     }
@@ -353,15 +362,31 @@ private fun FormatRow(title: String, detail: String, selected: Boolean, onClick:
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Gold.copy(alpha = 0.12f) else Color.Transparent)
+            .background(if (selected) Gold.copy(alpha = 0.18f) else CardHi)
+            .border(1.dp, if (selected) Gold else Line, RoundedCornerShape(9.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
     ) {
         Text(title, color = if (selected) Gold else TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(10.dp))
         Text(detail, color = TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.weight(1f))
-        if (selected) Text("✓", color = Gold, fontSize = 13.sp)
+        Box(
+            Modifier
+                .size(16.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .border(2.dp, if (selected) Gold else Line, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Gold),
+                )
+            }
+        }
     }
 }
 
