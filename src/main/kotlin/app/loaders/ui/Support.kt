@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -18,14 +19,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.loaders.AppPaths
 import app.loaders.AppState
 import java.net.URI
 import java.net.URLEncoder
@@ -208,5 +212,53 @@ fun SupportScreen(state: AppState, s: UiStrings) {
         }
         Spacer(Modifier.height(Space.sm))
         Text(s.supportPrivacy, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Spacer(Modifier.height(Space.md))
+        var showLog by remember { mutableStateOf(false) }
+        var copied by remember { mutableStateOf(false) }
+        val logText = remember(showLog) { readLogTail() }
+        LoadersCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.supportLogTitle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    Text(s.supportLogDesc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { showLog = !showLog; copied = false }) {
+                    Text(if (showLog) s.supportHide else s.supportShow, color = MaterialTheme.colorScheme.secondary)
+                }
+                TextButton(onClick = {
+                    val text = readLogTail()
+                    if (text.isNotBlank()) {
+                        val sel = java.awt.datatransfer.StringSelection(text)
+                        java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
+                        copied = true
+                    }
+                }) {
+                    Text(if (copied) s.supportCopied else s.supportCopy, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+            if (showLog) {
+                Spacer(Modifier.height(Space.sm))
+                if (logText.isBlank()) {
+                    Text(s.supportNoLog, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(
+                        ltr(logText),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+                        overflow = TextOverflow.Clip,
+                    )
+                }
+            }
+        }
     }
 }
+
+/** The last part of the run log, for the person to read or copy. */
+private fun readLogTail(): String = runCatching {
+    val f = AppPaths.logFile
+    if (f.isFile) f.readText().takeLast(6000) else ""
+}.getOrDefault("")
