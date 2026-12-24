@@ -149,6 +149,18 @@ class Engine(private val tools: Toolchain) {
         val ffmpeg = tools.ffmpeg()
         task.status.value = TaskStatus.DOWNLOADING
 
+        // Probe before anything else: the exact stream ids the phone would run, the
+        // picture to show while it downloads, and the title the file is named after.
+        // An empty probe (a direct media URL, an unsupported site) leaves the
+        // quality's own expression and the default naming in place.
+        val probed = runCatching { Formats.probeDetailed(ytDlp, task.url) }.getOrNull()
+        val selector = task.formatId ?: probed?.let { Formats.selector(it.formats, task.quality.id) }
+        probed?.thumbnail?.let { picture ->
+            task.thumbUrl.value = picture
+            loadRemoteThumb(task, picture)
+        }
+        probed?.title?.let { title -> task.outputBase.value = outputBase(task, title) }
+
         val command = mutableListOf<String>()
         command += ytDlp.absolutePath
         command += listOf(
@@ -178,25 +190,31 @@ class Engine(private val tools: Toolchain) {
             command += ffmpeg.absolutePath
         }
         if (AppPaths.isWindows) command += "--windows-filenames"
-        // Probe first, then run the exact stream ids the phone would run. When the
-        // probe comes back empty (a direct media URL, an unsupported site) the
-        // quality's own expression stays as the fallback.
-        val probed = runCatching { Formats.probeDetailed(ytDlp, task.url) }.getOrNull()
-        val selector = task.formatId ?: probed?.let { Formats.selector(it.formats, task.quality.id) }
-        probed?.thumbnail?.let { picture ->
-            task.thumbUrl.value = picture
-            loadRemoteThumb(task, picture)
-        }
-        val base = probed?.title?.let { outputBase(task, it) }
-        if (base != null) task.outputBase.value = base
-
         if (!selector.isNullOrBlank()) {
             task.resolvedFormat.value = selector
             command += listOf("-f", selector)
         } else {
             command += listOf("-f", task.quality.args[1])
         }
-        command += task.quality.extraArgs
+        // Container from the preference. AUTO keeps the phone's rule: mp4 unless
+        // both selected streams are webm.
+        val preference = task.container
+        val container = when (preference) {
+            "mp4", "webm" -> preference
+            else -> {
+                val picked = probed?.formats?.filter { f -> selector?.split("+")?.contains(f.id) == true }.orEmpty()
+                val allWebm = picked.isNotEmpty() && picked.all { it.ext == "webm" }
+                if (allWebm) "webm" else "mp4"
+            }
+        }
+        val extras = task.quality.extraArgs.toMutableList()
+        val mergeAt = extras.indexOf("--merge-output-format")
+        if (mergeAt >= 0 && mergeAt + 1 < extras.size) {
+            extras[mergeAt + 1] = container
+        } else if (!task.quality.audioOnly) {
+            extras += listOf("--merge-output-format", container)
+        }
+        command += extras
         command += task.url
 
         try {

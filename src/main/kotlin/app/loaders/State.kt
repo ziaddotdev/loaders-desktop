@@ -33,6 +33,7 @@ class AppState {
     val settingsPage = mutableStateOf(SettingsPage.ROOT)
     val appearance = mutableStateOf(Appearance.valueOf(Config.appearance().uppercase()))
     val concurrency = mutableStateOf(Config.concurrency())
+    val container = mutableStateOf(Config.container())
 
     val toolState = mutableStateOf(ToolState.CHECKING)
     val toolProgress = mutableStateOf(0f)
@@ -188,6 +189,11 @@ class AppState {
         Config.saveLang(next)
     }
 
+    fun setContainer(value: String) {
+        container.value = value
+        Config.saveContainer(value)
+    }
+
     fun setQuality(value: Quality) {
         quality.value = value
         Config.saveQuality(value.id)
@@ -303,6 +309,7 @@ class AppState {
             outDir = downloadDir.value,
             subtitles = subtitles.value,
             formatId = manualFormat.value?.takeIf { formatsFor.value == link }?.id,
+            container = container.value,
         )
         if (presetTitle.isNotBlank()) task.title.value = presetTitle
         tasks.add(0, task)

@@ -105,6 +105,8 @@ class DownloadTask(
     val subtitles: Boolean = true,
     /** An exact stream id the user picked from the probed format list. */
     val formatId: String? = null,
+    /** Container preference in force when the download was queued. */
+    val container: String = "auto",
 ) {
     val status = mutableStateOf(TaskStatus.QUEUED)
     val progress = mutableStateOf(0f)
