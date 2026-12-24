@@ -29,6 +29,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -40,6 +44,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.loaders.ui.BrandDisplayFont
@@ -54,6 +60,20 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 
 fun main(args: Array<String>) {
+    CrashGuard.install()
+    try {
+        runMain(args)
+    } catch (error: Throwable) {
+        CrashGuard.report(error)
+        kotlin.system.exitProcess(1)
+    }
+}
+
+private fun runMain(args: Array<String>) {
+    if (args.isNotEmpty() && args[0] == "--crash-test") {
+        // used to prove the crash dialog on a real run
+        error("deliberate test failure from --crash-test")
+    }
     if (args.isNotEmpty() && args[0] == "--cli-download") {
         cliDownload(args)
         return
@@ -89,15 +109,40 @@ fun main(args: Array<String>) {
 
     application {
         val state = AppState()
+        val geometry = remember { WindowPrefs.load() }
+        var askBeforeClose by remember { mutableStateOf(false) }
+        var windowRef by remember { mutableStateOf<java.awt.Window?>(null) }
+        val keepGeometry = {
+            windowRef?.let { frame ->
+                runCatching { WindowPrefs.save(frame.x, frame.y, frame.width, frame.height) }
+            }
+            Unit
+        }
         Window(
             onCloseRequest = {
-                state.shutdown()
-                exitApplication()
+                if (state.runningCount() > 0) {
+                    askBeforeClose = true
+                } else {
+                    keepGeometry()
+                    state.shutdown()
+                    exitApplication()
+                }
             },
             title = "LOADERS",
             icon = appIcon(),
-            state = rememberWindowState(width = 1120.dp, height = 780.dp),
+            state = rememberWindowState(
+                placement = WindowPlacement.Floating,
+                position = WindowPosition(geometry.x.dp, geometry.y.dp),
+                width = geometry.width.dp,
+                height = geometry.height.dp,
+            ),
         ) {
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                windowRef = window
+                runCatching {
+                    window.minimumSize = java.awt.Dimension(WindowPrefs.MIN_WIDTH, WindowPrefs.MIN_HEIGHT)
+                }
+            }
             val arabic = state.lang.value == Lang.AR
             val strings = uiStrings(arabic)
             CompositionLocalProvider(
@@ -118,6 +163,23 @@ fun main(args: Array<String>) {
                             }
                         }
                     }
+                }
+                if (askBeforeClose) {
+                LoadersTheme(dark = state.isDark()) {
+                app.loaders.ui.LoadersConfirmDialog(
+                    title = strings.closeTitle,
+                    body = strings.closeBody.replace("{n}", state.runningCount().toString()),
+                    confirmLabel = strings.closeConfirm,
+                    cancelLabel = strings.closeCancel,
+                    onConfirm = {
+                        askBeforeClose = false
+                        keepGeometry()
+                        state.shutdown()
+                        exitApplication()
+                    },
+                    onDismiss = { askBeforeClose = false },
+                )
+                }
                 }
             }
         }

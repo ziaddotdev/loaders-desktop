@@ -320,13 +320,16 @@ fun LoadersConfirmDialog(
 ) {
     val cancelFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) { cancelFocus.requestFocus() }
+    // A dialog window is its own composition root, so carry the app's colours in explicitly.
+    val scheme = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     androidx.compose.ui.window.DialogWindow(
         onCloseRequest = onDismiss,
         title = title,
         resizable = false,
         state = androidx.compose.ui.window.rememberDialogState(width = 420.dp, height = 220.dp),
     ) {
-        MaterialTheme {
+        MaterialTheme(colorScheme = scheme, typography = typography) {
             Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().padding(Space.lg)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)

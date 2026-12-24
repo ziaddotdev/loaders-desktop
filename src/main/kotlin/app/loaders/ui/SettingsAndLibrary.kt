@@ -165,6 +165,10 @@ class UiStrings(
     val updatesPrivacy: String,
     val updatesWaitDownloads: String,
     val updateNotWritable: String,
+    val closeTitle: String,
+    val closeBody: String,
+    val closeConfirm: String,
+    val closeCancel: String,
 )
 
 fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
@@ -177,7 +181,7 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     settingsAppearanceDesc = "الوضع الغامق أو الفاتح",
     settingsDownloads = "التحميلات",
     settingsDownloadsDesc = "المجلد والجودة والترجمة والتزامن",
-    settingsEngines = "المحرّكات والتحديثات",
+    settingsEngines = "المحرّكات",
     settingsEnginesDesc = "yt-dlp و ffmpeg",
     settingsAdvanced = "متقدّم",
     settingsAbout = "عن التطبيق",
@@ -263,6 +267,10 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesPrivacy = "التحديث بيتفك جنب مجلد التطبيق، وبعد ما التطبيق يقفل بيتعمل تبديل: القديم يتنحى والجديد ياخد مكانه، ولو الجديد مقلعتش القديم بيرجع. مفيش ملفات بتتكتب فوق نسخة شغالة.",
     updatesWaitDownloads = "فيه تحميل شغال. استنى يخلص الأول، التحديث بيقفل التطبيق.",
     updateNotWritable = "مجلد التطبيق مش قابل للكتابة، فمش هقدر أستبدل الملفات. انقله لمكان تقدر تكتب فيه (زي مجلد المستخدم أو Downloads) وجرب تاني.",
+    closeTitle = "فيه تحميل لسه شغال",
+    closeBody = "فيه {n} تحميل لسه شغال. لو قفلت لودرز دلوقتي التحميل هيقف وملفه هيبقى ناقص.",
+    closeConfirm = "اقفل على أي حال",
+    closeCancel = "سيبني أكمّل",
 ) else UiStrings(
     navHome = "Home",
     navDownloads = "Downloads",
@@ -273,7 +281,7 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     settingsAppearanceDesc = "Dark or light mode",
     settingsDownloads = "Downloads",
     settingsDownloadsDesc = "Folder, quality, subtitles, concurrency",
-    settingsEngines = "Engines and updates",
+    settingsEngines = "Engines",
     settingsEnginesDesc = "yt-dlp and ffmpeg",
     settingsAdvanced = "Advanced",
     settingsAbout = "About",
@@ -359,6 +367,10 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesPrivacy = "The update is unpacked next to the app folder. After the app closes the two are swapped by rename: the old folder steps aside and the new one takes its place. If the new build does not start, the old folder comes back. No file is ever copied over a running install.",
     updatesWaitDownloads = "A download is running. Let it finish first, the update closes the app.",
     updateNotWritable = "The app folder is not writable, so the files cannot be replaced. Move the app folder somewhere writable (your user folder or Downloads) and try again.",
+    closeTitle = "A download is still running",
+    closeBody = "There is {n} download still running. If you close LOADERS now it stops, and its file is left incomplete.",
+    closeConfirm = "Close anyway",
+    closeCancel = "Keep downloading",
 )
 
 @Composable
