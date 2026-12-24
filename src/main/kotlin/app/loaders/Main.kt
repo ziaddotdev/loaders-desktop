@@ -20,7 +20,9 @@ import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -157,6 +159,7 @@ private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RailItem(
     icon: ImageVector,
@@ -177,7 +180,19 @@ private fun RailItem(
             .padding(horizontal = Space.sm, vertical = Space.xs + 2.dp),
     ) {
         if (badgeCount > 0) {
-            app.loaders.ui.ActivityMorph(count = badgeCount)
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(30.dp)) {
+                LoadingIndicator(
+                    modifier = Modifier.size(30.dp),
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Text(
+                    text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                    color = MaterialTheme.colorScheme.onSecondary,
+                    fontSize = if (badgeCount > 99) 8.sp else 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
         } else {
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
         }

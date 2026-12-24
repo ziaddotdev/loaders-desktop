@@ -1,11 +1,11 @@
 plugins {
-    kotlin("jvm") version "2.0.21"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
-    id("org.jetbrains.compose") version "1.7.3"
+    kotlin("jvm") version "2.2.20"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
+    id("org.jetbrains.compose") version "1.13.0"
 }
 
 group = "app.loaders"
-version = "0.4.0"
+version = "0.5.0"
 
 val skikoVersion = providers.gradleProperty("skiko.version").getOrElse("0.8.18")
 
@@ -16,8 +16,8 @@ kotlin {
 dependencies {
     implementation(compose.desktop.common)
     implementation(compose.foundation)
-    implementation(compose.material3)
-    implementation(compose.materialIconsExtended)
+    implementation("org.jetbrains.compose.material3:material3:1.13.0")
+    implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
     implementation("org.jetbrains.skiko:skiko-awt-runtime-linux-x64:$skikoVersion")
     implementation("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:$skikoVersion")
@@ -29,7 +29,7 @@ compose.desktop {
 
         nativeDistributions {
             packageName = "LOADERS"
-            packageVersion = "0.4.0"
+            packageVersion = "0.5.0"
             description = "LOADERS - video downloader"
             vendor = "LOADERS"
             windows {
