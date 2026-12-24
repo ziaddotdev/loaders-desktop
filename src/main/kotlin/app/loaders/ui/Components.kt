@@ -21,12 +21,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -258,3 +260,35 @@ fun Thumb(path: String?, modifier: Modifier = Modifier) {
 }
 
 
+
+
+/**
+ * The Downloads slot in the rail: the Material 3 LoadingIndicator with the
+ * running count sitting optically in the middle of the slot. Centred on the
+ * 30dp slot, not on the shape's current outline, so the digits never drift as
+ * the polygon morphs.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun DownloadsActivityBadge(count: Int, modifier: Modifier = Modifier, slot: Dp = 30.dp) {
+    val label = if (count > 99) "99+" else count.toString()
+    val fontSize = if (label.length > 2) 8.sp else 11.sp
+    Box(modifier.size(slot), contentAlignment = Alignment.Center) {
+        LoadingIndicator(
+            modifier = Modifier.size(slot),
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Text(
+            text = label,
+            color = MaterialTheme.colorScheme.onSecondary,
+            fontSize = fontSize,
+            lineHeight = fontSize,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            // optical centring: glyph boxes carry a little extra on the right and bottom
+            modifier = Modifier.align(Alignment.Center).offset(x = (-0.5).dp, y = (-0.5).dp),
+        )
+    }
+}

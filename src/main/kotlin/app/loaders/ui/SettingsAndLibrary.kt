@@ -149,6 +149,7 @@ class UiStrings(
     val updatesHint: String,
     val updatesInstall: String,
     val updatesPrivacy: String,
+    val updateNotWritable: String,
 )
 
 fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
@@ -236,6 +237,7 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesHint = "الفحص قراءة بس من GitHub، من غير أي بيانات عنك.",
     updatesInstall = "تحديث",
     updatesPrivacy = "التحديث بيتنزّل في مجلد مؤقت وبيتبدّل بعد ما التطبيق يقفل، ولو فشل حاجة القديم بيفضل شغال.",
+    updateNotWritable = "مجلد التطبيق مش قابل للكتابة، فمش هقدر أستبدل الملفات. انقله لمكان تقدر تكتب فيه (زي مجلد المستخدم أو Downloads) وجرب تاني.",
 ) else UiStrings(
     navHome = "Home",
     navDownloads = "Downloads",
@@ -321,6 +323,7 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesHint = "The check is a plain read from GitHub, with nothing about you in it.",
     updatesInstall = "Update",
     updatesPrivacy = "The update lands in a temp folder and is swapped in after the app closes. If anything fails, the current build keeps running.",
+    updateNotWritable = "The app folder is not writable, so the files cannot be replaced. Move the app folder somewhere writable (your user folder or Downloads) and try again.",
 )
 
 @Composable

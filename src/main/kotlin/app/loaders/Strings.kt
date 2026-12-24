@@ -54,6 +54,12 @@ class Strings(
     val phaseMetadata: String,
     val phaseThumbnail: String,
     val phaseFinalize: String,
+    val updateOk: String,
+    val updateFailed: String,
+    val updateBusy: String,
+    val updateAdvice: String,
+    val updateNotWritable: String,
+    val dismiss: String,
 )
 
 fun strings(lang: Lang): Strings = when (lang) {
@@ -109,6 +115,12 @@ fun strings(lang: Lang): Strings = when (lang) {
         phaseMetadata = "بيضيف البيانات",
         phaseThumbnail = "بيحفظ صورة الفيديو",
         phaseFinalize = "بيلخّص الملف",
+        updateOk = "التحديث اتركب، إنت على النسخة الجديدة",
+        updateFailed = "التحديث مانش، لسه شغال على النسخة القديمة",
+        updateBusy = "كانت فيه نسخة تانية من التطبيق مفتوحة، فالتحديث مكملش",
+        updateAdvice = "انقل مجلد التطبيق لمكان تقدر تكتب فيه (زي مجلد المستخدم أو Downloads) وجرب تاني، أو قفل النسخ التانية.",
+        updateNotWritable = "مجلد التطبيق مش قابل للكتابة، فمش هقدر أستبدل الملفات. انقله لمكان تقدر تكتب فيه الأول.",
+        dismiss = "قفل",
     )
     Lang.EN -> Strings(
         tagline = "Download videos to your computer",
@@ -162,5 +174,11 @@ fun strings(lang: Lang): Strings = when (lang) {
         phaseMetadata = "Writing metadata",
         phaseThumbnail = "Saving the thumbnail",
         phaseFinalize = "Finishing the file",
+        updateOk = "Update installed, you are on the new version",
+        updateFailed = "The update did not apply, you are still on the old version",
+        updateBusy = "Another copy of the app was open, so the update stopped",
+        updateAdvice = "Move the app folder somewhere you can write to (your user folder or Downloads) and try again, or close the other copies.",
+        updateNotWritable = "The app folder is not writable, so the files cannot be replaced. Move the folder somewhere writable first.",
+        dismiss = "Dismiss",
     )
 }

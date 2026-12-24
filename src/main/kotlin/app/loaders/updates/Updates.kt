@@ -11,7 +11,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.ZipInputStream
 
-const val APP_VERSION = "0.5.0"
+const val APP_VERSION = "0.5.1"
 const val REPO = "ziaddotdev/loaders-desktop-releases"
 
 data class ReleaseInfo(
@@ -110,6 +110,8 @@ object Releases {
  * exit, copies the files over and starts the app again. Nothing is touched
  * until the download and the unpack both succeeded.
  */
+class InstallNotWritable(val dir: File) : IOException("not writable: " + dir.absolutePath)
+
 object Updater {
 
     fun installDir(): File {
@@ -118,6 +120,26 @@ object Updater {
         val appDir = jar?.parentFile
         return appDir?.parentFile ?: AppPaths.baseDir
     }
+
+    /** Result the .bat leaves behind for the next launch to read. */
+    fun resultFile(): File = File(AppPaths.baseDir, "update-result.txt")
+
+    fun readResult(): String? {
+        val file = resultFile()
+        if (!file.isFile) return null
+        val text = runCatching { file.readText().trim() }.getOrDefault("")
+        runCatching { file.delete() }
+        return text.ifBlank { null }
+    }
+
+    /** Can this process actually write into the install folder? */
+    fun canWrite(dir: File): Boolean = runCatching {
+        dir.mkdirs()
+        val probe = File(dir, ".loaders-write-test")
+        probe.writeText("ok")
+        probe.delete()
+        true
+    }.getOrDefault(false)
 
     fun stageAndSwap(release: ReleaseInfo, onStage: (String) -> Unit): File {
         val zipUrl = release.zipUrl ?: throw IOException("this release has no zip attached")
@@ -132,7 +154,11 @@ object Updater {
         val staging = File(work, "app").apply { mkdirs() }
         unzip(zip, staging)
         onStage("swap")
-        val bat = writeSwapScript(staging, installDir())
+        val install = installDir()
+        // Refuse before anything closes: a folder we cannot write to would leave the
+        // person with a closed app and no explanation.
+        if (!canWrite(install)) throw InstallNotWritable(install)
+        val bat = writeSwapScript(staging, install)
         launchSwap(bat)
         return bat
     }
@@ -169,20 +195,43 @@ object Updater {
 
     private fun writeSwapScript(staging: File, install: File): File {
         val script = File(staging.parentFile, "apply-update.bat")
+        val result = resultFile().absolutePath
+        val pid = ProcessHandle.current().pid()
         val text = """
             @echo off
             setlocal
             set "SRC=$staging"
             set "DST=$install"
+            set "RESULT=$result"
             set "EXE=%DST%\LOADERS.exe"
-            rem wait for the running app to close
-            :wait
-            tasklist /FI "IMAGENAME eq LOADERS.exe" 2>nul | find /I "LOADERS.exe" >nul
+            set "PID=$pid"
+            rem wait for the instance that started this update, by pid
+            :waitpid
+            tasklist /FI "PID eq %PID%" 2>nul | find "%PID%" >nul
             if not errorlevel 1 (
               timeout /t 1 /nobreak >nul
-              goto wait
+              goto waitpid
             )
+            rem do not copy while another copy of the app is open
+            set /a tries=0
+            :others
+            tasklist /FI "IMAGENAME eq LOADERS.exe" 2>nul | find /I "LOADERS.exe" >nul
+            if errorlevel 1 goto copy
+            set /a tries+=1
+            if %tries% GEQ 20 (
+              >"%RESULT%" echo busy
+              exit /b 0
+            )
+            timeout /t 1 /nobreak >nul
+            goto others
+            :copy
             xcopy "%SRC%\*" "%DST%\" /E /Y /I >nul
+            if errorlevel 1 (
+              >"%RESULT%" echo failed:%errorlevel%
+              goto relaunch
+            )
+            >"%RESULT%" echo ok
+            :relaunch
             if exist "%EXE%" start "" "%EXE%"
             exit /b 0
         """.trimIndent().replace("\n", "\r\n")

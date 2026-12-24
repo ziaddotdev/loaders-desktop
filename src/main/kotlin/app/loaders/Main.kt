@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -180,19 +181,7 @@ private fun RailItem(
             .padding(horizontal = Space.sm, vertical = Space.xs + 2.dp),
     ) {
         if (badgeCount > 0) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(30.dp)) {
-                LoadingIndicator(
-                    modifier = Modifier.size(30.dp),
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-                Text(
-                    text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                    color = MaterialTheme.colorScheme.onSecondary,
-                    fontSize = if (badgeCount > 99) 8.sp else 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-            }
+            app.loaders.ui.DownloadsActivityBadge(count = badgeCount)
         } else {
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
         }

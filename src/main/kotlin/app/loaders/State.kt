@@ -39,6 +39,8 @@ class AppState {
     val toolError = mutableStateOf<String?>(null)
 
     val notice = mutableStateOf<String?>(null)
+    /** What the previous update attempt left behind: ok, failed:<code> or busy. */
+    val updateResult = mutableStateOf(app.loaders.updates.Updater.readResult())
     val probing = mutableStateOf(false)
     val playlist = mutableStateOf<PlaylistInfo?>(null)
     val selection = mutableStateListOf<Boolean>()
@@ -75,6 +77,10 @@ class AppState {
         library.add(entry)
         libraryEntries.clear()
         libraryEntries.addAll(library.all())
+    }
+
+    fun dismissUpdateResult() {
+        updateResult.value = null
     }
 
     fun openEntry(entry: LibraryEntry) {

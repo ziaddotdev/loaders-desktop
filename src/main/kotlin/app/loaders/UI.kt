@@ -72,6 +72,11 @@ fun LoadersApp(state: AppState, showInput: Boolean = true) {
             .background(Bg)
             .padding(horizontal = 28.dp, vertical = 22.dp),
     ) {
+        val updateResult = state.updateResult.value
+        if (updateResult != null && showInput) {
+            UpdateResultBanner(updateResult, s) { state.dismissUpdateResult() }
+            Spacer(Modifier.height(14.dp))
+        }
         if (showInput) {
             Header(state, s)
             Spacer(Modifier.height(20.dp))
@@ -90,6 +95,38 @@ fun LoadersApp(state: AppState, showInput: Boolean = true) {
         }
         Spacer(Modifier.height(12.dp))
         FolderBar(state, s)
+    }
+}
+
+@Composable
+private fun UpdateResultBanner(result: String, s: Strings, onDismiss: () -> Unit) {
+    val failed = result.startsWith("failed")
+    val busy = result == "busy"
+    val text = when {
+        busy -> s.updateBusy
+        failed -> s.updateFailed
+        else -> s.updateOk
+    }
+    Surface(
+        color = if (failed || busy) Danger.copy(alpha = 0.12f) else Good.copy(alpha = 0.12f),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(14.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text,
+                    color = if (failed || busy) Danger else Good,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (failed || busy) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(s.updateAdvice, color = TextDim, fontSize = 11.sp)
+                }
+            }
+            TextButton(onClick = onDismiss) { Text(s.dismiss, color = TextDim, fontSize = 12.sp) }
+        }
     }
 }
 

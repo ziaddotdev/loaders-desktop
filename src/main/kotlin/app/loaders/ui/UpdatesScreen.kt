@@ -86,6 +86,11 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                             when (check) {
                                 CheckState.AVAILABLE -> {
                                     val info = release ?: return@Button
+                                    if (!Updater.canWrite(Updater.installDir())) {
+                                        check = CheckState.FAILED
+                                        message = s.updateNotWritable
+                                        return@Button
+                                    }
                                     check = CheckState.DOWNLOADING
                                     Thread {
                                         runCatching { Updater.stageAndSwap(info) { } }
@@ -97,9 +102,13 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                                                     kotlin.system.exitProcess(0)
                                                 }.apply { isDaemon = true }.start()
                                             }
-                                            .onFailure {
+                                            .onFailure { error ->
                                                 check = CheckState.FAILED
-                                                message = it.message ?: s.updatesFailed
+                                                message = if (error is app.loaders.updates.InstallNotWritable) {
+                                                    s.updateNotWritable
+                                                } else {
+                                                    error.message ?: s.updatesFailed
+                                                }
                                             }
                                     }.apply { isDaemon = true }.start()
                                 }
@@ -111,9 +120,13 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                                                 release = info
                                                 check = if (info != null && Releases.isNewer(info.version)) CheckState.AVAILABLE else CheckState.UP_TO_DATE
                                             }
-                                            .onFailure {
+                                            .onFailure { error ->
                                                 check = CheckState.FAILED
-                                                message = it.message ?: s.updatesFailed
+                                                message = if (error is app.loaders.updates.InstallNotWritable) {
+                                                    s.updateNotWritable
+                                                } else {
+                                                    error.message ?: s.updatesFailed
+                                                }
                                             }
                                     }.apply { isDaemon = true }.start()
                                 }
