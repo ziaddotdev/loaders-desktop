@@ -357,6 +357,9 @@ class Engine(private val tools: Toolchain) {
             .trim()
             .take(140)
             .ifBlank { "video" }
+        if (!AppPaths.isWindows && !canEncodeFileName(safe)) {
+            CrashGuard.log("filename degraded", IllegalStateException("the filesystem cannot encode: $safe"))
+        }
         var name = safe
         var index = 1
         while (File(task.outDir, "$name.$ext").exists()) {
@@ -365,6 +368,12 @@ class Engine(private val tools: Toolchain) {
         }
         return File(task.outDir, name).absolutePath
     }
+
+    /** False when the platform's file-name charset would replace characters with '?'. */
+    private fun canEncodeFileName(name: String): Boolean = runCatching {
+        val charset = java.nio.charset.Charset.forName(System.getProperty("sun.jnu.encoding") ?: "UTF-8")
+        charset.newEncoder().canEncode(name)
+    }.getOrDefault(true)
 
     /** yt-dlp writes the thumbnail next to the video with the same base name. */
     /**
