@@ -74,6 +74,17 @@ private fun runMain(args: Array<String>) {
         // used to prove the crash dialog on a real run
         error("deliberate test failure from --crash-test")
     }
+    if (args.isNotEmpty() && args[0] == "--cli-check-image") {
+        val dir = File(args[1])
+        val ver = args.getOrNull(2).orEmpty()
+        try {
+            app.loaders.updates.Updater.checkStaged(dir, ver)
+            println("OK image is complete: " + dir.absolutePath)
+        } catch (e: Exception) {
+            println("FAIL " + e.message)
+        }
+        return
+    }
     if (args.isNotEmpty() && args[0] == "--cli-download") {
         cliDownload(args)
         return

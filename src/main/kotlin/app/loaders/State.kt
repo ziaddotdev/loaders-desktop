@@ -37,6 +37,10 @@ class AppState {
     val container = mutableStateOf(Config.container())
 
     val toolState = mutableStateOf(ToolState.CHECKING)
+    val engineInstalled = mutableStateOf("")
+    val engineLatest = mutableStateOf("")
+    /** "", "uptodate" or "fetching" - what the last engine check decided. */
+    val engineNote = mutableStateOf("")
     val toolProgress = mutableStateOf(0f)
     val toolError = mutableStateOf<String?>(null)
 
@@ -137,15 +141,31 @@ class AppState {
         if (toolState.value == ToolState.FETCHING) return
         toolState.value = ToolState.FETCHING
         toolProgress.value = 0f
+        engineNote.value = ""
         scope.launch {
+            // Look before downloading: on a metered connection a needless 40 MB
+            // engine download is real money.
+            val plan = withContext(Dispatchers.IO) { tools.planUpdate() }
+            engineInstalled.value = plan.installed
+            engineLatest.value = plan.latest.orEmpty()
+            if (plan.upToDate) {
+                if (plan.needsDeno) withContext(Dispatchers.IO) { tools.ensureDeno() }
+                toolState.value = ToolState.READY
+                engineNote.value = "uptodate"
+                return@launch
+            }
+            engineNote.value = "fetching"
             val attempt = runCatching {
                 withContext(Dispatchers.IO) {
                     tools.refresh()
-                    tools.ensure { _, fraction -> toolProgress.value = fraction }
+                    tools.ensure(force = true) { _, fraction -> toolProgress.value = fraction }
                 }
             }
             if (attempt.isSuccess) {
+                val now = withContext(Dispatchers.IO) { tools.installedVersion() }
+                if (now.isNotBlank()) engineInstalled.value = now
                 toolState.value = ToolState.READY
+                engineNote.value = "updated"
                 toolError.value = null
             } else {
                 toolState.value = ToolState.FAILED

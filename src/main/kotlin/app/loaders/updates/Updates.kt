@@ -214,10 +214,13 @@ object Updater {
     }
 
     /** Is the unpacked tree a complete app image of the version we asked for? */
-    private fun checkStaged(staging: File, version: String) {
+    fun checkStaged(staging: File, version: String) {
         if (!File(staging, EXE).isFile) throw IOException("the update has no $EXE")
         if (!File(staging, "app/loaders.jar").isFile) throw IOException("the update has no app/loaders.jar")
-        if (!File(staging, "runtime/bin/javaw.exe").isFile) throw IOException("the update has no bundled runtime")
+        // a jpackage image has no java.exe/javaw.exe: the launcher loads jvm.dll
+        // directly. Check what the image really contains (see docs/app-image.md).
+        if (!File(staging, "runtime/bin/server/jvm.dll").isFile) throw IOException("the update has no bundled runtime")
+        if (!File(staging, "runtime/release").isFile) throw IOException("the update has no runtime release file")
         val marker = File(staging, "VERSION")
         if (marker.isFile) {
             val staged = marker.readText().trim().removePrefix("v")
@@ -321,7 +324,8 @@ object Updater {
         :check
         if not exist "%NEW%\LOADERS.exe" goto incomplete
         if not exist "%NEW%\app\loaders.jar" goto incomplete
-        if not exist "%NEW%\runtime\bin\javaw.exe" goto incomplete
+        if not exist "%NEW%\runtime\bin\server\jvm.dll" goto incomplete
+        if not exist "%NEW%\runtime\release" goto incomplete
         set "MARK="
         if exist "%NEW%\VERSION" set /p MARK=<"%NEW%\VERSION"
         if not "%MARK%"=="%VER%" goto incomplete
