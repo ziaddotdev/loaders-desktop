@@ -229,7 +229,11 @@ class AppState {
                     // Download the original link, not the resolved media URL: that keeps
                     // the page's title, formats and thumbnail.
                     enqueue(link, items.first().title)
+                    // The phone clears the field and goes back to the list once a
+                    // download starts, so the picker collapses with it and nothing
+                    // stale is left for the next link.
                     url.value = ""
+                    clearFormatPanel()
                 } else {
                     playlist.value = PlaylistInfo(link, items)
                     selection.clear()
@@ -255,6 +259,14 @@ class AppState {
                 formats.addAll(list)
             }
         }
+    }
+
+    /** Drops the probed list and any exact-stream pick, back to the default state. */
+    fun clearFormatPanel() {
+        formats.clear()
+        formatsFor.value = ""
+        formatsLoading.value = false
+        manualFormat.value = null
     }
 
     fun setFormatMode(mode: String) {
@@ -294,6 +306,7 @@ class AppState {
         selection.clear()
         notice.value = null
         url.value = ""
+        clearFormatPanel()
     }
 
     fun closePlaylist() {

@@ -1,6 +1,8 @@
 package app.loaders.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -111,7 +113,7 @@ fun SupportScreen(state: AppState, s: UiStrings) {
     val lastError = state.tasks.firstOrNull { it.status.value == app.loaders.TaskStatus.FAILED }
     val summary = Redactor.sanitize(lastError?.error?.value, if (lastError != null) "download" else "manual")
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(s.supportTitle, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(Space.xxs))
         Text(s.supportIntro, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

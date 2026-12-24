@@ -153,6 +153,10 @@ class UiStrings(
     val updatesFailed: String,
     val updatesHint: String,
     val updatesInstall: String,
+    val confirmDeleteTitle: String,
+    val confirmDeleteBody: String,
+    val confirmDelete: String,
+    val keepIt: String,
     val containerTitle: String,
     val containerAuto: String,
     val containerMp4: String,
@@ -247,6 +251,10 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesFailed = "التحديث مشي وحش، التطبيق القديم زي ما هو",
     updatesHint = "الفحص قراءة بس من GitHub، من غير أي بيانات عنك.",
     updatesInstall = "تحديث",
+    confirmDeleteTitle = "تحذف الملف؟",
+    confirmDeleteBody = "الملف هيتشال من الجهاز مش من القايمة بس.",
+    confirmDelete = "احذف",
+    keepIt = "سيبها",
     containerTitle = "الصيغة النهائية للفيديو",
     containerAuto = "تلقائي",
     containerMp4 = "MP4",
@@ -339,6 +347,10 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesFailed = "The update failed, the current app is untouched",
     updatesHint = "The check is a plain read from GitHub, with nothing about you in it.",
     updatesInstall = "Update",
+    confirmDeleteTitle = "Delete this file?",
+    confirmDeleteBody = "The file is removed from your disk, not just from this list.",
+    confirmDelete = "Delete",
+    keepIt = "Keep it",
     containerTitle = "Output container",
     containerAuto = "Auto",
     containerMp4 = "MP4",
@@ -387,7 +399,7 @@ fun SettingsRoot(state: AppState, s: UiStrings) {
         return
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = Space.sm)) {
             IconButton(onClick = { state.settingsPage.value = SettingsPage.ROOT }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = s.back, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -420,7 +432,7 @@ fun SettingsRoot(state: AppState, s: UiStrings) {
 
 @Composable
 private fun AppearancePage(state: AppState, s: UiStrings) {
-    Column {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader(s.appearanceTitle)
         LoadersCard {
             ChoiceRow(s.appearanceDark, state.appearance.value == Appearance.DARK) { state.setAppearance(Appearance.DARK) }
@@ -461,7 +473,7 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun DownloadsSettingsPage(state: AppState, s: UiStrings) {
-    Column {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader(s.folderTitle)
         LoadersCard {
             NavRow(
@@ -541,7 +553,7 @@ private fun DownloadsSettingsPage(state: AppState, s: UiStrings) {
 @Composable
 private fun EnginesPage(state: AppState, s: UiStrings) {
     val toolchain = remember { Toolchain(app.loaders.AppPaths.binDir) }
-    Column {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader(s.enginesTitle)
         LoadersCard {
             Text(
@@ -577,7 +589,7 @@ private fun EnginesPage(state: AppState, s: UiStrings) {
 
 @Composable
 private fun AboutPage(state: AppState, s: UiStrings) {
-    Column {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader(s.aboutTitle)
         LoadersCard {
             Row(Modifier.padding(Space.md)) {
@@ -605,7 +617,7 @@ private fun LicensesPage(state: AppState, s: UiStrings) {
         "Space Grotesk" to "SIL OFL 1.1",
         "JetBrains Mono" to "SIL OFL 1.1",
     )
-    Column {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader(s.licensesTitle)
         LoadersCard {
             items.forEachIndexed { index, item ->
@@ -736,8 +748,22 @@ private fun LibraryRow(entry: LibraryEntry, state: AppState, s: UiStrings) {
                 TextButton(onClick = { state.openEntry(entry) }) { Text(s.libraryOpen) }
                 TextButton(onClick = { state.openFolder(entry.file.parentFile ?: state.downloadDir.value) }) { Text(s.libraryFolder) }
             }
-            TextButton(onClick = { state.deleteEntry(entry) }) {
+            var confirmingDelete by remember { mutableStateOf(false) }
+            TextButton(onClick = { confirmingDelete = true }) {
                 Text(s.libraryDelete, color = MaterialTheme.colorScheme.error)
+            }
+            if (confirmingDelete) {
+                LoadersConfirmDialog(
+                    title = s.confirmDeleteTitle,
+                    body = s.confirmDeleteBody,
+                    confirmLabel = s.confirmDelete,
+                    cancelLabel = s.keepIt,
+                    onConfirm = {
+                        confirmingDelete = false
+                        state.deleteEntry(entry)
+                    },
+                    onDismiss = { confirmingDelete = false },
+                )
             }
         }
         if (expanded) {

@@ -24,12 +24,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -286,42 +289,74 @@ fun badgeFontSize(label: String): androidx.compose.ui.unit.TextUnit = when {
 }
 
 /**
- * The Downloads slot in the rail: the Material 3 LoadingIndicator with the
- * running count sitting optically in the middle of the slot. Centred on the
- * 30dp slot, not on the shape's current outline, so the digits never drift as
- * the polygon morphs.
+ * The Downloads slot in the rail: the Material 3 LoadingIndicator alone while the
+ * queue is running. No count inside it, and the slot keeps its 30dp width so the
+ * rail labels do not shift when the shape appears or disappears.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DownloadsActivityBadge(count: Int, modifier: Modifier = Modifier, slot: Dp = 30.dp) {
-    val label = if (count > 99) "99+" else count.toString()
-    val fontSize = badgeFontSize(label)
     Box(modifier.size(slot), contentAlignment = Alignment.Center) {
         LoadingIndicator(
             modifier = Modifier.size(slot),
             color = MaterialTheme.colorScheme.secondary,
         )
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onSecondary,
-            fontSize = fontSize,
-            lineHeight = fontSize,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            // optical centring, measured on the render: the line box carries more
-            // space below the digits than above, and a touch more on the left
-            modifier = Modifier.align(Alignment.Center).offset(x = 0.dp, y = (-1.5).dp),
-        )
     }
 }
 
+/**
+ * A confirmation dialog for anything destructive. The cancel button is the
+ * default focus, Escape closes it, and the confirm button is styled as the
+ * destructive one.
+ */
+@Composable
+fun LoadersConfirmDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    cancelLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cancelFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { cancelFocus.requestFocus() }
+    androidx.compose.ui.window.DialogWindow(
+        onCloseRequest = onDismiss,
+        title = title,
+        resizable = false,
+        state = androidx.compose.ui.window.rememberDialogState(width = 420.dp, height = 220.dp),
+    ) {
+        MaterialTheme {
+            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(Space.lg)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(Space.sm))
+                    Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.weight(1f))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.focusRequester(cancelFocus),
+                        ) { Text(cancelLabel) }
+                        Spacer(Modifier.width(Space.sm))
+                        Button(
+                            onClick = onConfirm,
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                            ),
+                        ) { Text(confirmLabel) }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * A thin scrollbar that matches the app: themed thumb, no track, hidden until the
- * content actually scrolls, and drawn over the list so nothing shifts when it
- * appears. Alignment is direction aware, so it sits on the left in Arabic.
+ * content actually scrolls, drawn over the list so nothing shifts when it appears.
  */
 @Composable
 fun LoadersScrollbar(adapter: androidx.compose.foundation.v2.ScrollbarAdapter, modifier: Modifier = Modifier) {

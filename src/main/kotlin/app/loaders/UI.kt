@@ -213,8 +213,10 @@ private fun InputCard(state: AppState, s: Strings) {
                     Text(s.download, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            FormatPanel(state, s)
+            if (state.url.value.isNotBlank()) {
+                Spacer(Modifier.height(14.dp))
+                FormatPanel(state, s)
+            }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
@@ -609,8 +611,22 @@ private fun ActiveRow(task: DownloadTask, state: AppState, s: Strings) {
                     Text("  ·  ${s.etaLabel} ${ltr(task.eta.value)}", color = TextDim, fontSize = 11.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { state.cancel(task) }) {
+                var confirmingCancel by remember { mutableStateOf(false) }
+                TextButton(onClick = { confirmingCancel = true }) {
                     Text(s.cancel, color = Danger, fontSize = 12.sp)
+                }
+                if (confirmingCancel) {
+                    app.loaders.ui.LoadersConfirmDialog(
+                        title = s.confirmCancelTitle,
+                        body = s.confirmCancelBody,
+                        confirmLabel = s.confirmCancel,
+                        cancelLabel = s.keepIt,
+                        onConfirm = {
+                            confirmingCancel = false
+                            state.cancel(task)
+                        },
+                        onDismiss = { confirmingCancel = false },
+                    )
                 }
             }
         }
