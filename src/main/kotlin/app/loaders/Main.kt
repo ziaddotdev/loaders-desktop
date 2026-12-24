@@ -177,7 +177,7 @@ private fun RailItem(
             .padding(horizontal = Space.sm, vertical = Space.xs + 2.dp),
     ) {
         if (badgeCount > 0) {
-            app.loaders.ui.ActivityRing(count = badgeCount)
+            app.loaders.ui.ActivityMorph(count = badgeCount)
         } else {
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
         }
