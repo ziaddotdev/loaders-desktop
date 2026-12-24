@@ -26,15 +26,14 @@ jobs:
         shell: pwsh
         run: .\gradlew.bat --no-daemon --stacktrace createDistributable
 
-      - name: Zip it
+      - name: Zip the app image
         shell: pwsh
         run: |
           $app = "build\compose\binaries\main\app\LOADERS"
           if (-not (Test-Path $app)) { throw "app image missing: $app" }
           Copy-Item "packaging\README-WINDOWS.txt" "$app\README.txt" -Force
-          $zip = "LOADERS-windows-x64.zip"
-          Compress-Archive -Path "$app\*" -DestinationPath $zip -Force
-          "zip size: " + (Get-Item $zip).Length
+          Compress-Archive -Path "$app\*" -DestinationPath LOADERS-windows-x64.zip -Force
+          "zip size: " + (Get-Item LOADERS-windows-x64.zip).Length
 
       - uses: actions/upload-artifact@v4
         with:
@@ -42,16 +41,130 @@ jobs:
           path: LOADERS-windows-x64.zip
           if-no-files-found: error
 
-      - name: Publish the zip to the public releases repo
+      - name: Find or install the WiX toolset
+        shell: pwsh
+        run: |
+          $c = @()
+          if ($env:WIX) { $c += (Join-Path $env:WIX "bin\candle.exe") }
+          $c += @(
+            "C:\Program Files (x86)\WiX Toolset v3.14\bin\candle.exe",
+            "C:\Program Files (x86)\WiX Toolset v3.11\bin\candle.exe"
+          )
+          $found = $c | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if ($found) {
+            $wixHome = Split-Path (Split-Path $found)
+            Write-Host "WiX already on the image: $wixHome"
+          } else {
+            Write-Host "WiX not on the image, installing pinned 3.14.1"
+            choco install wixtoolset --version=3.14.1 -y --no-progress
+            $wixHome = "C:\Program Files (x86)\WiX Toolset v3.14"
+            if (-not (Test-Path (Join-Path $wixHome "bin\candle.exe"))) { throw "WiX install produced no candle.exe" }
+          }
+          Write-Host ("candle version: " + (Get-Item (Join-Path $wixHome "bin\candle.exe")).VersionInfo.FileVersion)
+          "WIX=$wixHome" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build the per-user MSI
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path build.gradle.kts -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          Write-Host "version from build.gradle.kts: $ver"
+          $app = "build\compose\binaries\main\app\LOADERS"
+          if (-not (Test-Path $app)) { throw "app image missing: $app" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          jpackage --type msi --name LOADERS --app-image $app --app-version $ver --win-per-user-install --win-menu --win-menu-group LOADERS --win-shortcut --win-upgrade-uuid afa8c8b4-1867-4ee1-9314-e2bfc8dc4843 --vendor LOADERS --dest out --verbose
+          if ($LASTEXITCODE -ne 0) { throw "jpackage exited $LASTEXITCODE" }
+          $msi = Get-ChildItem out -Filter *.msi | Select-Object -First 1
+          if (-not $msi) { throw "jpackage produced no msi" }
+          Copy-Item $msi.FullName LOADERS-windows-x64.msi -Force
+          "msi size: " + (Get-Item LOADERS-windows-x64.msi).Length
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: LOADERS-windows-msi
+          path: LOADERS-windows-x64.msi
+          if-no-files-found: warn
+
+      - name: Inspect the MSI
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if (-not (Test-Path LOADERS-windows-x64.msi)) { Write-Host "no msi to inspect"; exit 0 }
+          $dark = Join-Path $env:WIX "bin\dark.exe"
+          if (-not (Test-Path $dark)) { Write-Host "dark.exe missing at $dark"; exit 0 }
+          & $dark LOADERS-windows-x64.msi -o msi.wxs -nologo 2>&1 | Write-Host
+          if (-not (Test-Path msi.wxs)) { Write-Host "dark produced no wxs"; exit 0 }
+          Write-Host "=== package ==="; Select-String -Path msi.wxs -Pattern "<Package " | ForEach-Object { $_.Line.Trim() }; Write-Host "=== properties ==="; Select-String -Path msi.wxs -Pattern "<Property " | ForEach-Object { $_.Line.Trim() }
+          Select-String -Path msi.wxs -Pattern 'Id="(ProductName|ProductVersion|ProductCode|UpgradeCode|Manufacturer|ALLUSERS|MSIINSTALLPERUSER|INSTALLLOCATION)"' | ForEach-Object { $_.Line.Trim() }
+          Write-Host "=== directory tree, and the first files ==="
+          $n = 0
+          foreach ($l in (Get-Content msi.wxs)) {
+            if ($l -match '<Directory ') { Write-Host $l }
+            elseif ($l -match '<File ') { if ($n -lt 10) { Write-Host $l }; $n++ }
+          }
+          Write-Host "file elements in the msi: $n"
+          Write-Host "=== signature ==="
+          Get-AuthenticodeSignature LOADERS-windows-x64.msi | Format-List Status, StatusMessage | Out-String | Write-Host
+
+      - name: Publish the zip and the MSI to the public releases repo
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          if (-not $env:GH_TOKEN) { throw "RELEASES_TOKEN secret is missing (needs repo scope on ziaddotdev/loaders-desktop-releases)" }
+          if (-not $env:GH_TOKEN) { throw "RELEASES_TOKEN secret is missing" }
           $repo = "ziaddotdev/loaders-desktop-releases"
-          gh release view "$env:GITHUB_REF_NAME" --repo $repo 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create "$env:GITHUB_REF_NAME" --repo $repo --title "LOADERS $env:GITHUB_REF_NAME" --generate-notes
+          $tag = $env:GITHUB_REF_NAME
+          $base = "https://github.com/$repo/releases/download/$tag"
+          $hasMsi = Test-Path LOADERS-windows-x64.msi
+          Write-Host "msi present: $hasMsi"
+          $lines = @("## Windows 10 / 11", "")
+          if ($hasMsi) {
+            $lines += "**Installer (recommended)** - download and run this one:"
+            $lines += "[LOADERS-windows-x64.msi]($base/LOADERS-windows-x64.msi)"
+            $lines += ""
+            $lines += "Installs for your user only, no admin rights, under %LOCALAPPDATA%. Install once; the app updates itself from inside."
+            $lines += ""
           }
-          gh release upload "$env:GITHUB_REF_NAME" LOADERS-windows-x64.zip --repo $repo --clobber
+          $lines += "**App folder zip** - the file the in-app updater uses:"
+          $lines += "[LOADERS-windows-x64.zip]($base/LOADERS-windows-x64.zip)"
+          $lines += ""
+          $lines += "Unzip it and run LOADERS.exe. Same app as the installer. The in-app updater always downloads the zip, because it swaps the app folder in place."
+          $lines += ""
+          $lines += "**Updating from 0.7.2 or older:** those builds cannot update themselves from inside the app, because their update check looks for a file that never existed. Install this version once by hand with the MSI above. From 0.7.3 onward, updates happen inside the app."
+          $lines += ""
+          $lines += "## ويندوز 10 و11"
+          $lines += ""
+          if ($hasMsi) {
+            $lines += "**المُثبِّت (الأسهل)** - نزّل الملف ده ودوس عليه:"
+            $lines += "[LOADERS-windows-x64.msi]($base/LOADERS-windows-x64.msi)"
+            $lines += ""
+            $lines += "بيسطّب على حسابك انت بس، من غير صلاحيات مدير، في %LOCALAPPDATA%. تسطّبه مرة واحدة والبرنامج بيحدّث نفسه من جواه."
+            $lines += ""
+          }
+          $lines += "**نسخة zip (مجلد البرنامج)** - الملف اللي التحديث من جوه البرنامج بيستخدمه:"
+          $lines += "[LOADERS-windows-x64.zip]($base/LOADERS-windows-x64.zip)"
+          $lines += ""
+          $lines += "فك الضغط وشغّل LOADERS.exe. نفس البرنامج اللي في المُثبِّت. التحديث من جوه البرنامج بينزّل الـ zip دايمًا، لأنه بيستبدل مجلد البرنامج نفسه."
+          $lines += ""
+          $lines += "**لو انت على ٠.٧.٢ أو أقدم:** النسخ دي مش بتحدّث نفسها من جوه البرنامج، لأن فحص التحديث فيها بيدوّر على ملف مش موجود أصلًا. نزّل الـ MSI اللي فوق وسطّبه بإيدك مرة واحدة. من ٠.٧.٣ ورايح التحديث بيشتغل من جوه البرنامج."
+          Set-Content -Path notes.md -Value $lines -Encoding utf8
+          $assets = @("LOADERS-windows-x64.zip")
+          if ($hasMsi) { $assets += "LOADERS-windows-x64.msi" }
+          foreach ($a in $assets) {
+            $i = Get-Item $a
+            $h = (Get-FileHash $a -Algorithm SHA256).Hash.ToLower()
+            Write-Host ("ASSET {0} {1} bytes sha256 {2}" -f $i.Name, $i.Length, $h)
+          }
+          gh release view $tag --repo $repo 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $repo --title "LOADERS $tag" --notes-file notes.md
+          } else {
+            gh release edit $tag --repo $repo --notes-file notes.md
+          }
+          if ($LASTEXITCODE -ne 0) { throw "release create/edit failed" }
+          gh release upload $tag $assets --repo $repo --clobber
+          if ($LASTEXITCODE -ne 0) { throw "release upload failed" }
+          gh release view $tag --repo $repo --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size)")'
+

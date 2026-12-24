@@ -71,48 +71,37 @@ tasks.register<Jar>("fatJar") {
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/INDEX.LIST", "module-info.class")
 }
 
-// What the image must contain when the build is done. The updater checks these
-// paths (docs/app-image.md), so the build has to produce exactly them:
+// The app image carries its own version marker so the update script can check
+// that the folder it is about to swap in really is the version it downloaded.
 //
-//  - the module jar is renamed to app/loaders.jar, because jpackage names it
-//    loaders-desktop-<version>-<hash>.jar and that name changes with every
-//    build, while the updater and the swap script look for one fixed name;
-//  - LOADERS.cfg is rewritten to point at the new name, or the launcher starts
-//    nothing;
-//  - VERSION carries the version, so the swap script can check that the folder
-//    it is about to move in really is the version it downloaded.
-//
-// Windows images keep jars in app/, Linux images in lib/app/. Both are handled,
-// so the same block works in the workflow and on a dev machine.
+// jpackage names the app's own jar after the project plus a content hash
+// (loaders-desktop-0.7.4-1b6d9efd.jar). The in-app updater looks for the fixed
+// name app/loaders.jar, and an app that is already installed cannot be taught a
+// new name, so the image is fixed here instead: the jar is renamed to
+// loaders.jar and LOADERS.cfg is pointed at it. This runs on the app image that
+// both the zip and the MSI are produced from. See docs/app-image.md.
 val appImageVersion = version.toString()
+val mainJarName = "loaders.jar"
 
-fun rewriteAppImage(image: File) {
-    if (!image.isDirectory) return
-    val jarDir = listOf(File(image, "app"), File(image, "lib/app")).firstOrNull { it.isDirectory }
-    if (jarDir != null) {
-        val moduleJar = jarDir.listFiles { file ->
-            file.isFile && file.name.startsWith("loaders-desktop-") && file.name.endsWith(".jar")
-        }?.firstOrNull()
-        val target = File(jarDir, "loaders.jar")
-        val oldName = moduleJar?.name
-        if (moduleJar != null && moduleJar != target) {
-            if (target.exists()) target.delete()
-            moduleJar.renameTo(target)
-        }
-        if (oldName != null) {
-            val appDir = "\$APPDIR/"
-            jarDir.listFiles { file -> file.isFile && file.name.endsWith(".cfg") }?.forEach { cfg ->
-                val text = cfg.readText()
-                val rewritten = text.replace(appDir + oldName, appDir + "loaders.jar")
-                if (rewritten != text) cfg.writeText(rewritten)
-            }
-        }
-    }
-    image.resolve("VERSION").writeText(appImageVersion)
+fun renameMainJar(image: File) {
+    val appDir = listOf(image.resolve("app"), image.resolve("lib/app"))
+        .firstOrNull { it.isDirectory } ?: return
+    val cfg = appDir.listFiles()?.filter { it.isFile && it.name == "LOADERS.cfg" }?.firstOrNull() ?: return
+    val jar = appDir.listFiles()?.filter {
+        it.isFile && it.name.endsWith(".jar") && it.name != mainJarName && it.name.startsWith("loaders")
+    }?.singleOrNull() ?: return
+    val target = appDir.resolve(mainJarName)
+    if (target.exists()) target.delete()
+    if (!jar.renameTo(target)) return
+    cfg.writeText(cfg.readText().replace(jar.name, mainJarName))
 }
 
 gradle.projectsEvaluated {
     tasks.findByName("createDistributable")?.doLast {
-        rewriteAppImage(layout.buildDirectory.dir("compose/binaries/main/app/LOADERS").get().asFile)
+        val image = layout.buildDirectory.dir("compose/binaries/main/app/LOADERS").get().asFile
+        if (image.isDirectory) {
+            image.resolve("VERSION").writeText(appImageVersion)
+            renameMainJar(image)
+        }
     }
 }
