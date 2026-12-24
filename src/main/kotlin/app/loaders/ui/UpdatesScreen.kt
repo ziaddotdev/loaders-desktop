@@ -22,14 +22,56 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import app.loaders.AppState
 import app.loaders.TaskStatus
 import app.loaders.updates.APP_VERSION
+import app.loaders.updates.Changelog
 import app.loaders.updates.ReleaseInfo
 import app.loaders.updates.Releases
 import app.loaders.updates.Updater
 
 private enum class CheckState { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, DOWNLOADING, READY, FAILED }
+
+/**
+ * The entry for one version, from the changelog written when that version
+ * shipped. A version without an entry says so; it never gets a made-up summary.
+ */
+@Composable
+private fun WhatsNew(version: String, s: UiStrings, arabic: Boolean) {
+    val lines = Changelog.lines(version, arabic)
+    Spacer(Modifier.height(Space.md))
+    Text(
+        s.whatsNew.replace("{v}", version),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Spacer(Modifier.height(Space.xs))
+    if (lines.isEmpty()) {
+        Text(
+            s.whatsNewNone,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        lines.forEach { line ->
+            Row(Modifier.padding(vertical = 2.dp)) {
+                Text(
+                    "\u2022",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Spacer(Modifier.width(Space.xs))
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun UpdatesPage(state: AppState, s: UiStrings) {
@@ -55,16 +97,7 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.secondary,
                             )
-                            if (info.notes.isNotBlank()) {
-                                Spacer(Modifier.height(Space.xs))
-                                Text(
-                                    info.notes,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 8,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            WhatsNew(info.version, s, state.lang.value == app.loaders.Lang.AR)
                         }
                     }
                     CheckState.UP_TO_DATE -> Text(s.updatesUpToDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -73,6 +106,9 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                     CheckState.READY -> Text(s.updatesReady, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                     CheckState.FAILED -> Text(message.ifBlank { s.updatesFailed }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     CheckState.IDLE -> Text(s.updatesHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (check != CheckState.AVAILABLE) {
+                    WhatsNew(APP_VERSION, s, state.lang.value == app.loaders.Lang.AR)
                 }
                 Spacer(Modifier.height(Space.md))
                 Row(verticalAlignment = Alignment.CenterVertically) {
