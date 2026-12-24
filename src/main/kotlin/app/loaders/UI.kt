@@ -1,0 +1,481 @@
+package app.loaders
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.io.File
+
+val Gold = Color(0xFFD9B65C)
+val GoldDeep = Color(0xFF8A6D2A)
+val Ink = Color(0xFF12100B)
+val Bg = Color(0xFF0C0C0E)
+val Card = Color(0xFF15151A)
+val CardHi = Color(0xFF1D1D24)
+val Line = Color(0xFF2A2A33)
+val TextMain = Color(0xFFEDEDF0)
+val TextDim = Color(0xFF9A9AA4)
+val Danger = Color(0xFFE0675A)
+val Good = Color(0xFF66C58F)
+
+@Composable
+fun LoadersTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Gold,
+            onPrimary = Ink,
+            secondary = GoldDeep,
+            background = Bg,
+            onBackground = TextMain,
+            surface = Card,
+            onSurface = TextMain,
+            surfaceVariant = CardHi,
+            onSurfaceVariant = TextDim,
+            error = Danger,
+        ),
+        typography = Typography(),
+        content = content,
+    )
+}
+
+@Composable
+fun LoadersApp(state: AppState) {
+    val lang by state.lang
+    val s = strings(lang)
+
+    LaunchedEffect(Unit) { state.bootstrap() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Bg)
+            .padding(horizontal = 28.dp, vertical = 22.dp),
+    ) {
+        Header(state, s)
+        Spacer(Modifier.height(20.dp))
+        InputCard(state, s)
+        if (state.toolState.value != ToolState.READY) {
+            Spacer(Modifier.height(14.dp))
+            ToolsBanner(state, s)
+        }
+        Spacer(Modifier.height(18.dp))
+        DownloadList(state, s, Modifier.weight(1f))
+        Spacer(Modifier.height(12.dp))
+        FolderBar(state, s)
+    }
+}
+
+@Composable
+private fun Header(state: AppState, s: Strings) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Text(
+                text = "LOADERS",
+                color = Gold,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 7.sp,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(s.tagline, color = TextDim, fontSize = 13.sp)
+        }
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { state.toggleLang() }) {
+            Text(s.langButton, color = Gold, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+private fun InputCard(state: AppState, s: Strings) {
+    Surface(
+        color = Card,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(16.dp)),
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = state.url.value,
+                    onValueChange = {
+                        state.url.value = it
+                        state.notice.value = null
+                    },
+                    label = { Text(s.urlLabel) },
+                    placeholder = { Text(s.urlHint, color = TextDim, fontSize = 13.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Gold,
+                        unfocusedBorderColor = Line,
+                        focusedLabelColor = Gold,
+                        unfocusedLabelColor = TextDim,
+                        focusedTextColor = TextMain,
+                        unfocusedTextColor = TextMain,
+                        cursorColor = Gold,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                    ),
+                )
+                Spacer(Modifier.width(12.dp))
+                QualityPicker(state, s)
+                Spacer(Modifier.width(12.dp))
+                Button(
+                    onClick = { state.startDownload() },
+                    enabled = state.url.value.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Gold,
+                        contentColor = Ink,
+                        disabledContainerColor = GoldDeep.copy(alpha = 0.4f),
+                        disabledContentColor = Ink.copy(alpha = 0.6f),
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.height(52.dp),
+                ) {
+                    Text(s.download, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            val notice = state.notice.value
+            if (notice != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(notice, color = Danger, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityPicker(state: AppState, s: Strings) {
+    var expanded by remember { mutableStateOf(false) }
+    val lang = state.lang.value
+    Box {
+        TextButton(
+            onClick = { expanded = true },
+            modifier = Modifier
+                .height(52.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .border(1.dp, Line, RoundedCornerShape(10.dp)),
+        ) {
+            Text(
+                "${state.quality.value.label(lang)}  ▼",
+                color = TextMain,
+                fontSize = 14.sp,
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(CardHi),
+        ) {
+            QualityLevels.all.forEach { item ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            item.label(lang),
+                            color = if (item.id == state.quality.value.id) Gold else TextMain,
+                            fontSize = 14.sp,
+                        )
+                    },
+                    onClick = {
+                        state.setQuality(item)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolsBanner(state: AppState, s: Strings) {
+    val failed = state.toolState.value == ToolState.FAILED
+    Surface(
+        color = if (failed) Danger.copy(alpha = 0.12f) else Gold.copy(alpha = 0.10f),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                text = if (failed) s.toolsFailed else s.toolsFetching,
+                color = if (failed) Danger else Gold,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            if (!failed) {
+                Spacer(Modifier.height(8.dp))
+                GoldBar(state.toolProgress.value)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "${(state.toolProgress.value * 100).toInt()}% · ${s.offlineNote}",
+                    color = TextDim,
+                    fontSize = 11.sp,
+                )
+            } else {
+                Spacer(Modifier.height(6.dp))
+                Text(state.toolError.value ?: "", color = TextDim, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = { state.retryTools() }) {
+                    Text(s.retry, color = Gold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadList(state: AppState, s: Strings, modifier: Modifier = Modifier) {
+    val active = state.tasks.filter {
+        it.status.value == TaskStatus.QUEUED ||
+            it.status.value == TaskStatus.DOWNLOADING ||
+            it.status.value == TaskStatus.MERGING
+    }
+    val finished = state.tasks.filter {
+        it.status.value == TaskStatus.DONE ||
+            it.status.value == TaskStatus.FAILED ||
+            it.status.value == TaskStatus.CANCELLED
+    }
+
+    LazyColumn(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            SectionTitle(s.activeTitle, active.size)
+        }
+        if (active.isEmpty()) {
+            item { EmptyRow(s.noActive) }
+        } else {
+            items(active, key = { it.id }) { task -> ActiveRow(task, state, s) }
+        }
+        item {
+            Spacer(Modifier.height(6.dp))
+            SectionTitle(s.doneTitle, finished.size)
+        }
+        if (finished.isEmpty()) {
+            item { EmptyRow(s.noDone) }
+        } else {
+            items(finished, key = { it.id }) { task -> FinishedRow(task, state, s) }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, count: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        if (count > 0) {
+            Spacer(Modifier.width(8.dp))
+            Text("$count", color = TextDim, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun EmptyRow(text: String) {
+    Surface(color = Card.copy(alpha = 0.6f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text,
+            color = TextDim,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun ActiveRow(task: DownloadTask, state: AppState, s: Strings) {
+    Surface(
+        color = Card,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(14.dp)),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    task.displayName,
+                    color = TextMain,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(statusLabel(task.status.value, s), color = Gold, fontSize = 11.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            GoldBar(task.progress.value)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(ltr("${(task.progress.value * 100).toInt()}%"), color = TextMain, fontSize = 11.sp)
+                if (task.sizeText.value.isNotEmpty()) {
+                    Text("  ·  ${ltr(task.sizeText.value)}", color = TextDim, fontSize = 11.sp)
+                }
+                if (task.speed.value.isNotEmpty()) {
+                    Text("  ·  ${s.speedLabel} ${ltr(task.speed.value)}", color = TextDim, fontSize = 11.sp)
+                }
+                if (task.eta.value.isNotEmpty()) {
+                    Text("  ·  ${s.etaLabel} ${ltr(task.eta.value)}", color = TextDim, fontSize = 11.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { state.cancel(task) }) {
+                    Text(s.cancel, color = Danger, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FinishedRow(task: DownloadTask, state: AppState, s: Strings) {
+    Surface(
+        color = Card.copy(alpha = 0.85f),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    task.displayName,
+                    color = TextMain,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(10.dp))
+                val color = when (task.status.value) {
+                    TaskStatus.DONE -> Good
+                    TaskStatus.CANCELLED -> TextDim
+                    else -> Danger
+                }
+                Text(statusLabel(task.status.value, s), color = color, fontSize = 11.sp)
+            }
+            val file = task.outputFile.value
+            if (file != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    ltr(file.absolutePath),
+                    color = TextDim,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val error = task.error.value
+            if (error != null && task.status.value == TaskStatus.FAILED) {
+                Spacer(Modifier.height(4.dp))
+                Text(error, color = Danger, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (file != null && file.isFile) {
+                    TextButton(onClick = { state.openFile(file) }) {
+                        Text(s.openFile, color = Gold, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { state.openFolder(file.parentFile ?: state.downloadDir.value) }) {
+                        Text(s.openFolder, color = TextDim, fontSize = 12.sp)
+                    }
+                }
+                if (task.status.value == TaskStatus.FAILED || task.status.value == TaskStatus.CANCELLED) {
+                    TextButton(onClick = { state.retry(task) }) {
+                        Text(s.retry, color = Gold, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderBar(state: AppState, s: Strings) {
+    Surface(color = Card, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Text("${s.folderLabel}: ", color = TextDim, fontSize = 12.sp)
+            Text(
+                ltr(state.downloadDir.value.absolutePath),
+                color = TextMain,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { state.openFolder() }) {
+                Text(s.openFolder, color = Gold, fontSize = 12.sp)
+            }
+            TextButton(onClick = { state.pickFolder() }) {
+                Text(s.changeFolder, color = TextDim, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoldBar(progress: Float) {
+    val value = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(Line),
+    ) {
+        if (value > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(value)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Gold),
+            )
+        }
+    }
+}
+
+private fun ltr(value: String): String = "\u2066" + value + "\u2069"
+
+private fun statusLabel(status: TaskStatus, s: Strings): String = when (status) {
+    TaskStatus.QUEUED -> s.statusQueued
+    TaskStatus.DOWNLOADING -> s.statusDownloading
+    TaskStatus.MERGING -> s.statusMerging
+    TaskStatus.DONE -> s.statusFinished
+    TaskStatus.FAILED -> s.statusFailed
+    TaskStatus.CANCELLED -> s.statusCancelled
+}
