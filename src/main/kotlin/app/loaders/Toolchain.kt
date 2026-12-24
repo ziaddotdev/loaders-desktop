@@ -30,6 +30,39 @@ class Toolchain(private val binDir: File) {
 
     fun ready(): Boolean = ytDlp() != null && ffmpeg() != null
 
+    /** The JavaScript runtime yt-dlp needs to solve YouTube signatures. */
+    fun deno(): File? = find("deno")
+
+    /**
+     * Fetches deno next to the other tools. Best effort on purpose: a machine without
+     * it downloads exactly as it does today, and the failure only goes to the log.
+     */
+    fun ensureDeno() {
+        if (deno() != null) return
+        runCatching {
+            val target = File(binDir, exeName("deno"))
+            val url = if (isWindows) {
+                "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip"
+            } else {
+                "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip"
+            }
+            val zip = File(binDir, "deno.zip")
+            download(url, zip) { }
+            ZipInputStream(zip.inputStream().buffered()).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory && entry.name == exeName("deno")) {
+                        target.outputStream().use { out -> zis.copyTo(out) }
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+            zip.delete()
+            if (!isWindows) target.setExecutable(true)
+        }.onFailure { CrashGuard.log("deno bootstrap", it) }
+    }
+
     private fun find(base: String): File? {
         val name = exeName(base)
         val local = File(binDir, name)
@@ -53,24 +86,29 @@ class Toolchain(private val binDir: File) {
         File(binDir, exeName("ffprobe")).delete()
     }
 
-    fun ensure(onStage: (Stage, Float) -> Unit) {
-        if (ready()) {
+    fun ensure(force: Boolean = false, onStage: (Stage, Float) -> Unit) {
+        // force = the user asked for an update, so fetch the app's own copy even
+        // when something on PATH would have satisfied ready().
+        if (!force && ready()) {
             onStage(Stage.READY, 1f)
             return
         }
         try {
-            if (ytDlp() == null) {
+            if (force || File(binDir, exeName("yt-dlp")).let { !it.isFile || it.length() == 0L }) {
                 onStage(Stage.YTDLP, 0f)
                 val target = File(binDir, exeName("yt-dlp"))
                 val url = if (isWindows) {
                     "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
                 } else {
-                    "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
+                    // the standalone build: the plain "yt-dlp" asset is a Python
+                    // zipapp that needs Python 3.11+, which is not guaranteed
+                    "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
                 }
                 download(url, target) { onStage(Stage.YTDLP, it) }
                 if (!isWindows) target.setExecutable(true)
             }
-            if (ffmpeg() == null) {
+            // ffmpeg is only ever fetched on Windows; elsewhere it comes from PATH.
+            if (isWindows && (force || File(binDir, exeName("ffmpeg")).let { !it.isFile || it.length() == 0L })) {
                 onStage(Stage.FFMPEG, 0f)
                 if (isWindows) {
                     val zip = File(binDir, "ffmpeg.zip")
@@ -84,11 +122,65 @@ class Toolchain(private val binDir: File) {
                     throw IOException("ffmpeg not found on PATH")
                 }
             }
+            ensureDeno()
             onStage(Stage.READY, 1f)
         } catch (t: Throwable) {
             onStage(Stage.FAILED, 0f)
             throw t
         }
+    }
+
+
+    /** The version of the yt-dlp copy on disk, or "" when there is none. */
+    fun installedVersion(): String {
+        val exe = ytDlp() ?: return ""
+        return runCatching {
+            val process = ProcessBuilder(exe.absolutePath, "--version").redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
+            // never surface arbitrary output: only a real version line counts
+            output.lines().map { it.trim() }
+                .lastOrNull { Regex("^\\d{4}\\.\\d{2}\\.\\d{2}").containsMatchIn(it) }
+                .orEmpty()
+        }.getOrDefault("")
+    }
+
+    /** The newest yt-dlp release upstream, read without downloading anything. */
+    fun latestVersion(): String? = runCatching {
+        val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.ALWAYS).build()
+        val request = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest"))
+            .header("User-Agent", "LOADERS-desktop")
+            .header("Accept", "application/vnd.github+json")
+            .build()
+        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() !in 200..299) return@runCatching null
+        Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(response.body())?.groupValues?.get(1)?.trim()
+    }.getOrNull()
+
+    /** The newest deno release upstream, read without downloading anything. */
+    fun latestDenoVersion(): String? = runCatching {
+        val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.ALWAYS).build()
+        val request = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/denoland/deno/releases/latest"))
+            .header("User-Agent", "LOADERS-desktop")
+            .header("Accept", "application/vnd.github+json")
+            .build()
+        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() !in 200..299) return@runCatching null
+        Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(response.body())?.groupValues?.get(1)?.trim()?.removePrefix("v")
+    }.getOrNull()
+
+    /** What the app would do if the user pressed Update, worked out before any download. */
+    data class UpdatePlan(val installed: String, val latest: String?, val upToDate: Boolean, val needsDeno: Boolean)
+
+    fun planUpdate(): UpdatePlan {
+        val installed = installedVersion()
+        val latest = latestVersion()
+        return UpdatePlan(
+            installed = installed,
+            latest = latest,
+            upToDate = latest != null && installed.isNotBlank() && installed == latest,
+            needsDeno = deno() == null,
+        )
     }
 
     enum class Stage { YTDLP, FFMPEG, READY, FAILED }

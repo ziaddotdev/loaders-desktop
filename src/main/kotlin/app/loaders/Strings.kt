@@ -72,6 +72,11 @@ class Strings(
     val updateAdvice: String,
     val updateNotWritable: String,
     val dismiss: String,
+    val problemNoSpace: String,
+    val problemNotWritable: String,
+    val problemUnknown: String,
+    val spaceLeft: String,
+    val problemRefused: String,
 )
 
 fun strings(lang: Lang): Strings = when (lang) {
@@ -145,6 +150,11 @@ fun strings(lang: Lang): Strings = when (lang) {
         updateAdvice = "انقل مجلد التطبيق لمكان تقدر تكتب فيه (زي مجلد المستخدم أو Downloads) وجرب تاني، أو قفل النسخ التانية.",
         updateNotWritable = "مجلد التطبيق مش قابل للكتابة، فمش هقدر أستبدل الملفات. انقله لمكان تقدر تكتب فيه الأول.",
         dismiss = "قفل",
+        problemNoSpace = "مفيش مساحة كفاية في المكان ده ({folder}). فضّي شوية مساحة أو اختار مجلد تاني.",
+        problemNotWritable = "مش قادر أكتب في المجلد ده ({folder}). اختار مجلد تاني أو صلّح صلاحياته.",
+        problemUnknown = "التحميل وقف بخطأ مش معروف. التفاصيل اتسجلت في الملف: {path}",
+        problemRefused = "الموقع رفض التحميل ده. ده بيحصل لما محرك التحميل يبقى قديم، فحدّثه من الإعدادات > المحرّكات. التفاصيل في الملف: {path}",
+        spaceLeft = "فاضل {mb} ميجا بس في المكان ده ({folder}). التحميل ممكن ميكملش، فضّي مساحة أو اختار مجلد تاني.",
     )
     Lang.EN -> Strings(
         tagline = "Download videos to your computer",
@@ -216,5 +226,10 @@ fun strings(lang: Lang): Strings = when (lang) {
         updateAdvice = "Move the app folder somewhere you can write to (your user folder or Downloads) and try again, or close the other copies.",
         updateNotWritable = "The app folder is not writable, so the files cannot be replaced. Move the folder somewhere writable first.",
         dismiss = "Dismiss",
+        problemNoSpace = "There is not enough space in {folder}. Free some space, or choose another folder.",
+        problemNotWritable = "LOADERS cannot write to {folder}. Choose another folder, or fix its permissions.",
+        problemUnknown = "The download stopped with an error LOADERS does not recognise. The details are in the log: {path}",
+        problemRefused = "The site refused this download. That usually means the download engine is out of date; update it in Settings > Engines. The details are in the log: {path}",
+        spaceLeft = "Only {mb} MB left in {folder}. A download may not fit, so free some space or choose another folder.",
     )
 }

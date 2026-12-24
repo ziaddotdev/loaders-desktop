@@ -169,6 +169,13 @@ class UiStrings(
     val closeBody: String,
     val closeConfirm: String,
     val closeCancel: String,
+    val enginesEngine: String,
+    val enginesDenoOn: String,
+    val enginesDenoOff: String,
+    val enginesUpToDate: String,
+    val enginesFetching: String,
+    val enginesCheck: String,
+    val enginesUpdated: String,
 )
 
 fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
@@ -271,6 +278,13 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     closeBody = "فيه {n} تحميل لسه شغال. لو قفلت لودرز دلوقتي التحميل هيقف وملفه هيبقى ناقص.",
     closeConfirm = "اقفل على أي حال",
     closeCancel = "سيبني أكمّل",
+    enginesEngine = "محرك التحميل",
+    enginesDenoOn = "محرك الجافاسكريبت موجود",
+    enginesDenoOff = "محرك الجافاسكريبت مش موجود",
+    enginesUpToDate = "محدّث بالفعل، مش محتاج تنزيل ({v})",
+    enginesFetching = "بينزّل {v}",
+    enginesCheck = "اتأكد من التحديث",
+    enginesUpdated = "اتحدّث لـ {v}",
 ) else UiStrings(
     navHome = "Home",
     navDownloads = "Downloads",
@@ -371,6 +385,13 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     closeBody = "There is {n} download still running. If you close LOADERS now it stops, and its file is left incomplete.",
     closeConfirm = "Close anyway",
     closeCancel = "Keep downloading",
+    enginesEngine = "Download engine",
+    enginesDenoOn = "JavaScript runtime ready",
+    enginesDenoOff = "JavaScript runtime missing",
+    enginesUpToDate = "Already up to date, nothing to download ({v})",
+    enginesFetching = "Downloading {v}",
+    enginesCheck = "Check for engine updates",
+    enginesUpdated = "Updated to {v}",
 )
 
 @Composable
@@ -565,6 +586,20 @@ private fun DownloadsSettingsPage(state: AppState, s: UiStrings) {
 @Composable
 private fun EnginesPage(state: AppState, s: UiStrings) {
     val toolchain = remember { Toolchain(app.loaders.AppPaths.binDir) }
+    // Read what is installed as soon as the page opens: a button that cannot say
+    // what you have cannot say whether an update is worth its data.
+    val installed = remember { androidx.compose.runtime.mutableStateOf(state.engineInstalled.value) }
+    remember {
+        if (installed.value.isBlank()) {
+            kotlin.concurrent.thread(isDaemon = true) {
+                val version = toolchain.installedVersion()
+                installed.value = version
+                state.engineInstalled.value = version
+            }
+        }
+        true
+    }
+    val denoPresent = remember { toolchain.deno() != null }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader(s.enginesTitle)
         LoadersCard {
@@ -575,13 +610,36 @@ private fun EnginesPage(state: AppState, s: UiStrings) {
                 modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs),
             )
             Divider()
+            Row(Modifier.padding(Space.md), verticalAlignment = Alignment.CenterVertically) {
+                Text(s.enginesEngine, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text(
+                    listOf(
+                        "yt-dlp " + state.engineInstalled.value.ifBlank { installed.value }.ifBlank { "—" },
+                        if (denoPresent) s.enginesDenoOn else s.enginesDenoOff,
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (denoPresent) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Divider()
             NavRow(Icons.Outlined.Code, s.enginesYtDlp, toolchain.ytDlp()?.absolutePath ?: "—", null) { state.updateEngines() }
             Divider()
             NavRow(Icons.Outlined.Code, s.enginesFfmpeg, toolchain.ffmpeg()?.absolutePath ?: "—", null) { state.updateEngines() }
             Divider()
             Row(Modifier.padding(Space.md), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (state.toolState.value == app.loaders.ToolState.FETCHING) "${(state.toolProgress.value * 100).toInt()}%" else "",
+                    when {
+                        state.toolState.value == app.loaders.ToolState.FETCHING ->
+                            "${(state.toolProgress.value * 100).toInt()}%  " + s.enginesFetching.replace(
+                                "{v}",
+                                state.engineLatest.value.ifBlank { "yt-dlp" },
+                            )
+                        state.engineNote.value == "uptodate" ->
+                            s.enginesUpToDate.replace("{v}", state.engineInstalled.value.ifBlank { "yt-dlp" })
+                        state.engineNote.value == "updated" ->
+                            s.enginesUpdated.replace("{v}", state.engineInstalled.value.ifBlank { "yt-dlp" })
+                        else -> ""
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -593,7 +651,7 @@ private fun EnginesPage(state: AppState, s: UiStrings) {
                         contentColor = MaterialTheme.colorScheme.onSecondary,
                     ),
                     shape = PillShape,
-                ) { Text(s.enginesUpdate) }
+                ) { Text(s.enginesCheck) }
             }
         }
     }

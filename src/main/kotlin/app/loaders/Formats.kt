@@ -151,7 +151,47 @@ object Formats {
 
     private fun string(body: String, key: String): String? {
         val match = Regex("\"$key\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(body) ?: return null
-        return match.groupValues[1]
+        return jsonUnescape(match.groupValues[1])
+    }
+
+    /**
+     * yt-dlp's -J writes non-ASCII as \uXXXX escapes. Reading them literally gave a
+     * title made of "u0643" fragments, and the filename sanitiser then ate the
+     * backslashes, so an Arabic title was saved as garbage.
+     */
+    fun jsonUnescape(value: String): String {
+        if ('\\' !in value) return value
+        val out = StringBuilder(value.length)
+        var index = 0
+        while (index < value.length) {
+            val c = value[index]
+            if (c != '\\' || index + 1 >= value.length) {
+                out.append(c)
+                index++
+                continue
+            }
+            when (val next = value[index + 1]) {
+                'u' -> {
+                    val hex = value.substring(index + 2, minOf(index + 6, value.length))
+                    val code = hex.toIntOrNull(16)
+                    if (code != null && hex.length == 4) {
+                        out.append(code.toChar())
+                        index += 6
+                    } else {
+                        out.append(next)
+                        index += 2
+                    }
+                }
+                'n' -> { out.append('\n'); index += 2 }
+                't' -> { out.append('\t'); index += 2 }
+                'r' -> { out.append('\r'); index += 2 }
+                '"' -> { out.append('"'); index += 2 }
+                '/' -> { out.append('/'); index += 2 }
+                '\\' -> { out.append('\\'); index += 2 }
+                else -> { out.append(next); index += 2 }
+            }
+        }
+        return out.toString()
     }
 
     private fun number(body: String, key: String): Double? {
