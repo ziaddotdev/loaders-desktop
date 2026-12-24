@@ -1,5 +1,6 @@
 package app.loaders
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -248,6 +250,31 @@ private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
             state.destination.value = Destination.SETTINGS
         }
         Spacer(Modifier.weight(1f))
+        val qr = remember {
+            runCatching {
+                val bytes = object {}.javaClass.getResourceAsStream("/qr-phone.png")?.readBytes()
+                    ?: return@runCatching null
+                org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
+            }.getOrNull()
+        }
+        if (qr != null) {
+            val label = if (state.lang.value == Lang.AR) "التطبيق على أندرويد" else "LOADERS on Android"
+            Column(modifier = Modifier.padding(start = Space.sm, bottom = Space.md)) {
+                Image(
+                    bitmap = qr,
+                    contentDescription = label,
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(6.dp)),
+                )
+                Spacer(Modifier.size(Space.xs))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Text(
             text = if (state.lang.value == Lang.AR) "الإصدار " + app.loaders.ui.ltr(app.loaders.updates.APP_VERSION) else "Version " + app.loaders.updates.APP_VERSION,
             style = MaterialTheme.typography.labelSmall,
