@@ -44,6 +44,13 @@ class Toolchain(private val binDir: File) {
     /**
      * Ensures both tools exist. [onStage] receives a stage label key and a 0..1 progress.
      */
+    /** Deletes the local copies so the next ensure() downloads them again. */
+    fun refresh() {
+        File(binDir, exeName("yt-dlp")).delete()
+        File(binDir, exeName("ffmpeg")).delete()
+        File(binDir, exeName("ffprobe")).delete()
+    }
+
     fun ensure(onStage: (Stage, Float) -> Unit) {
         if (ready()) {
             onStage(Stage.READY, 1f)

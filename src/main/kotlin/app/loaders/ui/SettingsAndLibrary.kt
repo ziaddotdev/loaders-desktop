@@ -60,7 +60,7 @@ import java.util.Date
 import java.util.Locale
 
 enum class Destination { HOME, DOWNLOADS, LIBRARY, SETTINGS, SUPPORT }
-enum class SettingsPage { ROOT, APPEARANCE, DOWNLOADS, ENGINES, ABOUT, LICENSES }
+enum class SettingsPage { ROOT, APPEARANCE, DOWNLOADS, ENGINES, UPDATES, ABOUT, LICENSES }
 enum class Appearance { DARK, LIGHT, SYSTEM }
 
 /** Copy for the screens added on top of the home screen. */
@@ -137,6 +137,18 @@ class UiStrings(
     val supportFailed: String,
     val supportNeedDescription: String,
     val supportPrivacy: String,
+    val updatesApp: String,
+    val updatesCurrent: String,
+    val updatesCheck: String,
+    val updatesChecking: String,
+    val updatesUpToDate: String,
+    val updatesAvailable: String,
+    val updatesDownloading: String,
+    val updatesReady: String,
+    val updatesFailed: String,
+    val updatesHint: String,
+    val updatesInstall: String,
+    val updatesPrivacy: String,
 )
 
 fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
@@ -212,6 +224,18 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     supportFailed = "مش قادر أبعت دلوقتي، جرّب تاني",
     supportNeedDescription = "اكتب وصف المشكلة الأول",
     supportPrivacy = "مفيش تتبّع. اللي بتبعتة هو اللي مكتوب فوق بس.",
+    updatesApp = "تحديث التطبيق",
+    updatesCurrent = "الإصدار الحالي",
+    updatesCheck = "اتأكد من التحديثات",
+    updatesChecking = "بيسأل GitHub...",
+    updatesUpToDate = "إنت على آخر إصدار",
+    updatesAvailable = "فيه إصدار جديد {v}",
+    updatesDownloading = "بينزّل التحديث...",
+    updatesReady = "خلص التحديث، التطبيق هيفتح تاني لوحده",
+    updatesFailed = "التحديث مشي وحش، التطبيق القديم زي ما هو",
+    updatesHint = "الفحص قراءة بس من GitHub، من غير أي بيانات عنك.",
+    updatesInstall = "تحديث",
+    updatesPrivacy = "التحديث بيتنزّل في مجلد مؤقت وبيتبدّل بعد ما التطبيق يقفل، ولو فشل حاجة القديم بيفضل شغال.",
 ) else UiStrings(
     navHome = "Home",
     navDownloads = "Downloads",
@@ -285,6 +309,18 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     supportFailed = "Could not send right now, try again",
     supportNeedDescription = "Write the description first",
     supportPrivacy = "No tracking. Only what you see above is sent.",
+    updatesApp = "App updates",
+    updatesCurrent = "Current version",
+    updatesCheck = "Check for updates",
+    updatesChecking = "Asking GitHub...",
+    updatesUpToDate = "You are on the latest version",
+    updatesAvailable = "Version {v} is available",
+    updatesDownloading = "Downloading the update...",
+    updatesReady = "Update ready, the app will restart",
+    updatesFailed = "The update failed, the current app is untouched",
+    updatesHint = "The check is a plain read from GitHub, with nothing about you in it.",
+    updatesInstall = "Update",
+    updatesPrivacy = "The update lands in a temp folder and is swapped in after the app closes. If anything fails, the current build keeps running.",
 )
 
 @Composable
@@ -300,6 +336,8 @@ fun SettingsRoot(state: AppState, s: UiStrings) {
                     NavRow(Icons.Outlined.Download, s.settingsDownloads, s.settingsDownloadsDesc) { state.settingsPage.value = SettingsPage.DOWNLOADS }
                     Divider()
                     NavRow(Icons.Outlined.SystemUpdate, s.settingsEngines, s.settingsEnginesDesc) { state.settingsPage.value = SettingsPage.ENGINES }
+                    Divider()
+                    NavRow(Icons.Outlined.SystemUpdate, s.updatesApp, s.updatesHint) { state.settingsPage.value = SettingsPage.UPDATES }
                 }
             }
             item {
@@ -326,6 +364,7 @@ fun SettingsRoot(state: AppState, s: UiStrings) {
                     SettingsPage.APPEARANCE -> s.appearanceTitle
                     SettingsPage.DOWNLOADS -> s.settingsDownloads
                     SettingsPage.ENGINES -> s.enginesTitle
+                    SettingsPage.UPDATES -> s.updatesApp
                     SettingsPage.ABOUT -> s.aboutTitle
                     SettingsPage.LICENSES -> s.licensesTitle
                     SettingsPage.ROOT -> ""
@@ -338,6 +377,7 @@ fun SettingsRoot(state: AppState, s: UiStrings) {
             SettingsPage.APPEARANCE -> AppearancePage(state, s)
             SettingsPage.DOWNLOADS -> DownloadsSettingsPage(state, s)
             SettingsPage.ENGINES -> EnginesPage(state, s)
+            SettingsPage.UPDATES -> UpdatesPage(state, s)
             SettingsPage.ABOUT -> AboutPage(state, s)
             SettingsPage.LICENSES -> LicensesPage(state, s)
             SettingsPage.ROOT -> Unit

@@ -117,7 +117,24 @@ class AppState {
     }
 
     fun updateEngines() {
-        retryTools()
+        if (toolState.value == ToolState.FETCHING) return
+        toolState.value = ToolState.FETCHING
+        toolProgress.value = 0f
+        scope.launch {
+            val attempt = runCatching {
+                withContext(Dispatchers.IO) {
+                    tools.refresh()
+                    tools.ensure { _, fraction -> toolProgress.value = fraction }
+                }
+            }
+            if (attempt.isSuccess) {
+                toolState.value = ToolState.READY
+                toolError.value = null
+            } else {
+                toolState.value = ToolState.FAILED
+                toolError.value = attempt.exceptionOrNull()?.message
+            }
+        }
     }
 
     fun bootstrap() {
