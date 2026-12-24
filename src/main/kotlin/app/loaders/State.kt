@@ -220,6 +220,11 @@ class AppState {
             notice.value = strings(lang.value).toolsNotReady
             return
         }
+        val folderProblem = DownloadProblems.preflight(downloadDir.value, strings(lang.value))
+        if (folderProblem != null) {
+            notice.value = folderProblem
+            return
+        }
         notice.value = null
         probing.value = true
         engine.probe(link) { result ->
@@ -240,7 +245,8 @@ class AppState {
                     items.forEach { selection.add(true) }
                 }
             }.onFailure { error ->
-                notice.value = error.message
+                val kind = DownloadProblems.classify(error.message)
+                notice.value = DownloadProblems.human(kind, strings(lang.value), downloadDir.value)
             }
         }
     }
@@ -330,6 +336,11 @@ class AppState {
     }
 
     fun retry(task: DownloadTask) {
+        val folderProblem = DownloadProblems.preflight(task.outDir, strings(lang.value))
+        if (folderProblem != null) {
+            notice.value = folderProblem
+            return
+        }
         if (tools.ready()) engine.enqueue(task)
     }
 

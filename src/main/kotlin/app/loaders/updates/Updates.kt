@@ -11,7 +11,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.ZipInputStream
 
-const val APP_VERSION = "0.7.2"
+const val APP_VERSION = "0.7.3"
 const val REPO = "ziaddotdev/loaders-desktop-releases"
 
 data class ReleaseInfo(

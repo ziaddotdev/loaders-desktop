@@ -681,8 +681,20 @@ private fun FinishedRow(task: DownloadTask, state: AppState, s: Strings) {
             }
             val error = task.error.value
             if (error != null && task.status.value == TaskStatus.FAILED) {
+                val kind = DownloadProblems.classify(error)
                 Spacer(Modifier.height(4.dp))
-                Text(error, color = Danger, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    DownloadProblems.human(kind, s, task.outDir),
+                    color = Danger,
+                    fontSize = 11.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (DownloadProblems.folderProblem(kind)) {
+                    TextButton(onClick = { state.pickFolder() }) {
+                        Text(s.changeFolder, color = Gold, fontSize = 12.sp)
+                    }
+                }
             }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
