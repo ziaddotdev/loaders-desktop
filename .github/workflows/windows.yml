@@ -95,13 +95,13 @@ jobs:
           if (-not (Test-Path $dark)) { Write-Host "dark.exe missing at $dark"; exit 0 }
           & $dark LOADERS-windows-x64.msi -o msi.wxs -nologo 2>&1 | Write-Host
           if (-not (Test-Path msi.wxs)) { Write-Host "dark produced no wxs"; exit 0 }
-          Write-Host "=== properties ==="
+          Write-Host "=== package ==="; Select-String -Path msi.wxs -Pattern "<Package " | ForEach-Object { $_.Line.Trim() }; Write-Host "=== properties ==="; Select-String -Path msi.wxs -Pattern "<Property " | ForEach-Object { $_.Line.Trim() }
           Select-String -Path msi.wxs -Pattern 'Id="(ProductName|ProductVersion|ProductCode|UpgradeCode|Manufacturer|ALLUSERS|MSIINSTALLPERUSER|INSTALLLOCATION)"' | ForEach-Object { $_.Line.Trim() }
           Write-Host "=== directory tree, and the first files ==="
           $n = 0
           foreach ($l in (Get-Content msi.wxs)) {
-            if ($l -match '<Directory ') { Write-Host $l.Trim() }
-            elseif ($l -match '<File ') { if ($n -lt 10) { Write-Host $l.Trim() }; $n++ }
+            if ($l -match '<Directory ') { Write-Host $l }
+            elseif ($l -match '<File ') { if ($n -lt 10) { Write-Host $l }; $n++ }
           }
           Write-Host "file elements in the msi: $n"
           Write-Host "=== signature ==="
@@ -124,7 +124,7 @@ jobs:
             $lines += "**Installer (recommended)** - download and run this one:"
             $lines += "[LOADERS-windows-x64.msi]($base/LOADERS-windows-x64.msi)"
             $lines += ""
-            $lines += "Installs for your user only, no admin rights, under %LOCALAPPDATA%\Programs\LOADERS. Install once; the app updates itself from inside."
+            $lines += "Installs for your user only, no admin rights, under %LOCALAPPDATA%. Install once; the app updates itself from inside."
             $lines += ""
           }
           $lines += "**App folder zip** - the file the in-app updater uses:"
@@ -138,7 +138,7 @@ jobs:
             $lines += "**المُثبِّت (الأسهل)** - نزّل الملف ده ودوس عليه:"
             $lines += "[LOADERS-windows-x64.msi]($base/LOADERS-windows-x64.msi)"
             $lines += ""
-            $lines += "بيسطّب على حسابك انت بس، من غير صلاحيات مدير، في %LOCALAPPDATA%\Programs\LOADERS. تسطّبه مرة واحدة والبرنامج بيحدّث نفسه من جواه."
+            $lines += "بيسطّب على حسابك انت بس، من غير صلاحيات مدير، في %LOCALAPPDATA%. تسطّبه مرة واحدة والبرنامج بيحدّث نفسه من جواه."
             $lines += ""
           }
           $lines += "**نسخة zip (مجلد البرنامج)** - الملف اللي التحديث من جوه البرنامج بيستخدمه:"
