@@ -39,7 +39,7 @@ class AppState {
     val toolError = mutableStateOf<String?>(null)
 
     val notice = mutableStateOf<String?>(null)
-    /** What the previous update attempt left behind: ok, failed:<code> or busy. */
+    /** What the previous update left behind: replaced, rolled-back, busy or failed:<why>. */
     val updateResult = mutableStateOf(app.loaders.updates.Updater.readResult())
     val probing = mutableStateOf(false)
     val playlist = mutableStateOf<PlaylistInfo?>(null)

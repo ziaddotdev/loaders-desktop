@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import app.loaders.AppState
+import app.loaders.TaskStatus
 import app.loaders.Toolchain
 import app.loaders.updates.APP_VERSION
 import app.loaders.updates.ReleaseInfo
@@ -86,6 +87,19 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                             when (check) {
                                 CheckState.AVAILABLE -> {
                                     val info = release ?: return@Button
+                                    // the app exits to let the folder swap happen, so a
+                                    // running download would be killed halfway
+                                    val active = state.tasks.any {
+                                        it.status.value == TaskStatus.QUEUED ||
+                                            it.status.value == TaskStatus.DOWNLOADING ||
+                                            it.status.value == TaskStatus.MERGING ||
+                                            it.status.value == TaskStatus.SUBTITLES
+                                    }
+                                    if (active) {
+                                        check = CheckState.FAILED
+                                        message = s.updatesWaitDownloads
+                                        return@Button
+                                    }
                                     if (!Updater.canWrite(Updater.installDir())) {
                                         check = CheckState.FAILED
                                         message = s.updateNotWritable

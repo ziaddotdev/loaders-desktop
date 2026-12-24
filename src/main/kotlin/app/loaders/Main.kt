@@ -63,6 +63,9 @@ fun main(args: Array<String>) {
         return
     }
 
+    // A previous update may have left a staging or an old copy next to the app.
+    app.loaders.updates.Updater.cleanLeftovers()
+
     application {
         val state = AppState()
         Window(

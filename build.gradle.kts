@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "app.loaders"
-version = "0.5.1"
+version = "0.6.0"
 
 val skikoVersion = providers.gradleProperty("skiko.version").getOrElse("0.8.18")
 
@@ -29,7 +29,7 @@ compose.desktop {
 
         nativeDistributions {
             packageName = "LOADERS"
-            packageVersion = "0.5.1"
+            packageVersion = "0.6.0"
             description = "LOADERS - video downloader"
             vendor = "LOADERS"
             windows {
@@ -69,4 +69,14 @@ tasks.register<Jar>("fatJar") {
             .map { zipTree(it) }
     })
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/INDEX.LIST", "module-info.class")
+}
+
+// The app image carries its own version marker so the update script can check
+// that the folder it is about to swap in really is the version it downloaded.
+val appImageVersion = version.toString()
+gradle.projectsEvaluated {
+    tasks.findByName("createDistributable")?.doLast {
+        val image = layout.buildDirectory.dir("compose/binaries/main/app/LOADERS").get().asFile
+        if (image.isDirectory) image.resolve("VERSION").writeText(appImageVersion)
+    }
 }

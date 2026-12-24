@@ -100,15 +100,20 @@ fun LoadersApp(state: AppState, showInput: Boolean = true) {
 
 @Composable
 private fun UpdateResultBanner(result: String, s: Strings, onDismiss: () -> Unit) {
+    // The swap script records the path it took: replaced, rolled-back, busy or
+    // failed:<why>. "ok" is what 0.5.1 wrote, kept so an old result still reads.
     val failed = result.startsWith("failed")
     val busy = result == "busy"
+    val rolledBack = result == "rolled-back"
     val text = when {
         busy -> s.updateBusy
+        rolledBack -> s.updateRolledBack
         failed -> s.updateFailed
         else -> s.updateOk
     }
+    val bad = failed || busy || rolledBack
     Surface(
-        color = if (failed || busy) Danger.copy(alpha = 0.12f) else Good.copy(alpha = 0.12f),
+        color = if (bad) Danger.copy(alpha = 0.12f) else Good.copy(alpha = 0.12f),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -116,11 +121,11 @@ private fun UpdateResultBanner(result: String, s: Strings, onDismiss: () -> Unit
             Column(Modifier.weight(1f)) {
                 Text(
                     text,
-                    color = if (failed || busy) Danger else Good,
+                    color = if (bad) Danger else Good,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
-                if (failed || busy) {
+                if (bad) {
                     Spacer(Modifier.height(4.dp))
                     Text(s.updateAdvice, color = TextDim, fontSize = 11.sp)
                 }
