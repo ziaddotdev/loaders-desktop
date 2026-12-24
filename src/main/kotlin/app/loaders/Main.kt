@@ -58,6 +58,27 @@ fun main(args: Array<String>) {
         cliDownload(args)
         return
     }
+    if (args.isNotEmpty() && args[0] == "--cli-normalise") {
+        val file = args.getOrNull(1)?.let { File(it) }
+        val tools = Toolchain(AppPaths.binDir)
+        val ffmpeg = tools.ffmpeg()
+        val ffprobe = tools.ffprobe()
+        if (file == null || !file.isFile || ffmpeg == null || ffprobe == null) {
+            println("usage: --cli-normalise <file>")
+            return
+        }
+        val before = Media.probe(ffprobe, file)
+        println("before=$before needs=${before?.needsNormalisation}")
+        if (before != null && before.needsNormalisation) {
+            val out = Media.normaliseToMp4(ffmpeg, file)
+            println("result=${out?.absolutePath}")
+            println("after=${out?.let { Media.probe(ffprobe, it) }}")
+        } else {
+            println("result=${file.absolutePath}")
+            println("after=$before")
+        }
+        return
+    }
     if (args.isNotEmpty() && args[0] == "--cli-probe") {
         cliProbe(args)
         return

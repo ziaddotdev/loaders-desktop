@@ -26,6 +26,8 @@ class Toolchain(private val binDir: File) {
 
     fun ffmpeg(): File? = find("ffmpeg")
 
+    fun ffprobe(): File? = find("ffprobe")
+
     fun ready(): Boolean = ytDlp() != null && ffmpeg() != null
 
     private fun find(base: String): File? {

@@ -242,6 +242,21 @@ class Engine(private val tools: Toolchain) {
             task.progress.value = 1f
             task.speed.value = ""
             task.eta.value = ""
+            // The phone's universal-playability pass: anything that is not
+            // H.264/AAC in an mp4 is re-encoded to that before the file is
+            // handed to the user.
+            if (!task.quality.audioOnly) {
+                val produced = task.outputFile.value
+                val ffprobe = tools.ffprobe()
+                if (produced != null && ffmpeg != null && ffprobe != null) {
+                    val info = Media.probe(ffprobe, produced)
+                    if (info != null && info.needsNormalisation) {
+                        task.phase.value = "convert"
+                        val converted = Media.normaliseToMp4(ffmpeg, produced)
+                        if (converted != null) task.outputFile.value = converted
+                    }
+                }
+            }
             task.thumbPath.value = findThumbnail(task.outputFile.value)
             if (task.subtitles) {
                 task.phase.value = "subtitles"
