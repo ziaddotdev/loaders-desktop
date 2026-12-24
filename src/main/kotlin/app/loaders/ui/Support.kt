@@ -107,7 +107,7 @@ fun SupportScreen(state: AppState, s: UiStrings) {
     var status by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
 
-    val version = "0.2.0"
+    val version = app.loaders.updates.APP_VERSION
     val lastError = state.tasks.firstOrNull { it.status.value == app.loaders.TaskStatus.FAILED }
     val summary = Redactor.sanitize(lastError?.error?.value, if (lastError != null) "download" else "manual")
 

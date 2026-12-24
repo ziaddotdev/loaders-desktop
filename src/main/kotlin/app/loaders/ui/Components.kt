@@ -1,5 +1,13 @@
 package app.loaders.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,17 +33,24 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.ContentScale
 import java.io.File
 
@@ -239,5 +254,51 @@ fun Thumb(path: String?, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
             )
         }
+    }
+}
+
+
+/**
+ * The activity indicator the phone shows on the Downloads tab: a spinning amber
+ * ring with the number of running downloads in the middle. It replaces the icon
+ * only while something is downloading, exactly like the Android bottom bar.
+ */
+@Composable
+fun ActivityRing(count: Int, modifier: Modifier = Modifier, size: Dp = 30.dp) {
+    val transition = rememberInfiniteTransition(label = "downloads_activity")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart),
+        label = "angle",
+    )
+    val sweep by transition.animateFloat(
+        initialValue = 70f,
+        targetValue = 300f,
+        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "sweep",
+    )
+    val ringColor = MaterialTheme.colorScheme.secondary
+    val countColor = if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSecondary
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 3.2.dp.toPx()
+            drawArc(
+                color = ringColor,
+                startAngle = angle,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = Offset(stroke / 2, stroke / 2),
+                size = Size(this.size.width - stroke, this.size.height - stroke),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+        Text(
+            text = if (count > 99) "99+" else count.toString(),
+            color = countColor,
+            fontSize = if (count > 99) 8.sp else 11.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            maxLines = 1,
+        )
     }
 }

@@ -123,7 +123,18 @@ private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
         RailItem(Icons.Outlined.Home, strings.navHome, state.destination.value == Destination.HOME) {
             state.destination.value = Destination.HOME
         }
-        RailItem(Icons.Outlined.Download, strings.navDownloads, state.destination.value == Destination.DOWNLOADS) {
+        val activeDownloads = state.tasks.count {
+            it.status.value == TaskStatus.QUEUED ||
+                it.status.value == TaskStatus.DOWNLOADING ||
+                it.status.value == TaskStatus.MERGING ||
+                it.status.value == TaskStatus.SUBTITLES
+        }
+        RailItem(
+            Icons.Outlined.Download,
+            strings.navDownloads,
+            state.destination.value == Destination.DOWNLOADS,
+            badgeCount = activeDownloads,
+        ) {
             state.destination.value = Destination.DOWNLOADS
         }
         RailItem(Icons.Outlined.VideoLibrary, strings.navLibrary, state.destination.value == Destination.LIBRARY) {
@@ -138,7 +149,7 @@ private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
         }
         Spacer(Modifier.weight(1f))
         Text(
-            text = if (state.lang.value == Lang.AR) "الإصدار " + app.loaders.ui.ltr("0.2.0") else "Version 0.2.0",
+            text = if (state.lang.value == Lang.AR) "الإصدار " + app.loaders.ui.ltr(app.loaders.updates.APP_VERSION) else "Version " + app.loaders.updates.APP_VERSION,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = Space.sm),
@@ -147,7 +158,13 @@ private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
 }
 
 @Composable
-private fun RailItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun RailItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    badgeCount: Int = 0,
+    onClick: () -> Unit,
+) {
     val container = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
     val content = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -159,7 +176,11 @@ private fun RailItem(icon: ImageVector, label: String, selected: Boolean, onClic
             .clickable(onClick = onClick)
             .padding(horizontal = Space.sm, vertical = Space.xs + 2.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+        if (badgeCount > 0) {
+            app.loaders.ui.ActivityRing(count = badgeCount)
+        } else {
+            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+        }
         Spacer(Modifier.width(Space.sm))
         Text(label, style = MaterialTheme.typography.labelLarge, color = content)
     }

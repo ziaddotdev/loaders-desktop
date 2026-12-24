@@ -511,7 +511,7 @@ private fun AboutPage(state: AppState, s: UiStrings) {
         LoadersCard {
             Row(Modifier.padding(Space.md)) {
                 Text(s.aboutVersion, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                Text("0.2.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(app.loaders.updates.APP_VERSION, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Divider()
             Column(Modifier.padding(Space.md)) {
