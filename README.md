@@ -9,7 +9,10 @@ with no Java installed.
 ## What it does
 
 - Paste a video link, pick a quality, download.
-- Progress bar with speed and remaining time.
+- Paste a playlist link: the app lists the videos and you pick which ones to grab.
+- Subtitles come along when the site has them (Arabic and English preferred). A
+  missing or failing subtitle never breaks the video download.
+- Progress bar with speed and remaining time, two downloads at a time.
 - A list of active and finished downloads, with open-file and open-folder.
 - A download folder you choose once; the app remembers it.
 - Arabic / English toggle (Arabic is the default).
@@ -57,7 +60,7 @@ src/main/kotlin/app/loaders/
   Main.kt       window, entry point, headless --cli-download for testing
   UI.kt         Compose UI (theme, header, input card, download rows, folder bar)
   State.kt      app state, folder picker, open file/folder
-  Engine.kt     runs yt-dlp as a process and parses its progress
+  Engine.kt     runs yt-dlp as a process, parses progress, probes links, subtitles
   Toolchain.kt  finds or fetches yt-dlp and ffmpeg
   Config.kt     paths and saved settings (plain properties file, local only)
   Model.kt      download task and quality levels
