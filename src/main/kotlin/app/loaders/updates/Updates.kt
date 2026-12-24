@@ -216,7 +216,10 @@ object Updater {
     /** Is the unpacked tree a complete app image of the version we asked for? */
     private fun checkStaged(staging: File, version: String) {
         if (!File(staging, EXE).isFile) throw IOException("the update has no $EXE")
-        if (!File(staging, "app/loaders.jar").isFile) throw IOException("the update has no app/loaders.jar")
+        val jar = mainJar(staging) ?: throw IOException(
+            "the update has no app/loaders.jar and no single loaders*.jar beside it"
+        )
+        if (!jar.isFile) throw IOException("the update has no app/loaders.jar")
         if (!File(staging, "runtime/bin/javaw.exe").isFile) throw IOException("the update has no bundled runtime")
         val marker = File(staging, "VERSION")
         if (marker.isFile) {
@@ -225,6 +228,22 @@ object Updater {
                 throw IOException("the update says $staged, the release says $version")
             }
         }
+    }
+
+    /**
+     * The app's own jar. Packaging names it loaders.jar; builds up to 0.7.2 named it
+     * loaders-desktop-<version>-<hash>.jar. The fixed name wins; the hashed name is
+     * accepted only when exactly one such jar is there, so a stray jar can never pass
+     * as the app. Zero or several matches is a failure, not a guess.
+     */
+    private fun mainJar(staging: File): File? {
+        val appDir = File(staging, "app")
+        val fixed = File(appDir, "loaders.jar")
+        if (fixed.isFile) return fixed
+        val candidates = appDir.listFiles()?.filter {
+            it.isFile && it.name.endsWith(".jar") && it.name.startsWith("loaders")
+        } ?: emptyList()
+        return candidates.singleOrNull()
     }
 
     private fun download(url: String, target: File) {
