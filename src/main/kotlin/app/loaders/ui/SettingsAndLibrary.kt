@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.loaders.AppState
@@ -148,6 +153,11 @@ class UiStrings(
     val updatesFailed: String,
     val updatesHint: String,
     val updatesInstall: String,
+    val containerTitle: String,
+    val containerAuto: String,
+    val containerMp4: String,
+    val containerWebm: String,
+    val containerHint: String,
     val updatesPrivacy: String,
     val updatesWaitDownloads: String,
     val updateNotWritable: String,
@@ -237,6 +247,11 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesFailed = "التحديث مشي وحش، التطبيق القديم زي ما هو",
     updatesHint = "الفحص قراءة بس من GitHub، من غير أي بيانات عنك.",
     updatesInstall = "تحديث",
+    containerTitle = "الصيغة النهائية للفيديو",
+    containerAuto = "تلقائي",
+    containerMp4 = "MP4",
+    containerWebm = "WEBM",
+    containerHint = "تلقائي معناها MP4، إلا لو الفيديو والصوت الاتنين WEBM.",
     updatesPrivacy = "التحديث بيتفك جنب مجلد التطبيق، وبعد ما التطبيق يقفل بيتعمل تبديل: القديم يتنحى والجديد ياخد مكانه، ولو الجديد مقلعتش القديم بيرجع. مفيش ملفات بتتكتب فوق نسخة شغالة.",
     updatesWaitDownloads = "فيه تحميل شغال. استنى يخلص الأول، التحديث بيقفل التطبيق.",
     updateNotWritable = "مجلد التطبيق مش قابل للكتابة، فمش هقدر أستبدل الملفات. انقله لمكان تقدر تكتب فيه (زي مجلد المستخدم أو Downloads) وجرب تاني.",
@@ -324,6 +339,11 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesFailed = "The update failed, the current app is untouched",
     updatesHint = "The check is a plain read from GitHub, with nothing about you in it.",
     updatesInstall = "Update",
+    containerTitle = "Output container",
+    containerAuto = "Auto",
+    containerMp4 = "MP4",
+    containerWebm = "WEBM",
+    containerHint = "Auto means MP4, unless both the video and audio streams are WEBM.",
     updatesPrivacy = "The update is unpacked next to the app folder. After the app closes the two are swapped by rename: the old folder steps aside and the new one takes its place. If the new build does not start, the old folder comes back. No file is ever copied over a running install.",
     updatesWaitDownloads = "A download is running. Let it finish first, the update closes the app.",
     updateNotWritable = "The app folder is not writable, so the files cannot be replaced. Move the app folder somewhere writable (your user folder or Downloads) and try again.",
@@ -333,7 +353,9 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
 fun SettingsRoot(state: AppState, s: UiStrings) {
     val page = state.settingsPage.value
     if (page == SettingsPage.ROOT) {
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Space.xl)) {
+        val rootState = androidx.compose.foundation.lazy.rememberLazyListState()
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = rootState, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 10.dp, bottom = Space.xl)) {
             item {
                 SectionHeader(s.settingsGeneral)
                 LoadersCard {
@@ -357,10 +379,15 @@ fun SettingsRoot(state: AppState, s: UiStrings) {
                 }
             }
         }
+        app.loaders.ui.LoadersScrollbar(
+            adapter = androidx.compose.foundation.rememberScrollbarAdapter(rootState),
+            modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight(),
+        )
+        }
         return
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = Space.sm)) {
             IconButton(onClick = { state.settingsPage.value = SettingsPage.ROOT }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = s.back, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -452,6 +479,44 @@ private fun DownloadsSettingsPage(state: AppState, s: UiStrings) {
                 if (index > 0) Divider()
                 ChoiceRow(quality.label(state.lang.value), state.quality.value.id == quality.id) { state.setQuality(quality) }
             }
+        }
+        SectionHeader(s.containerTitle)
+        LoadersCard {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(Space.md),
+            ) {
+                listOf(
+                    "auto" to s.containerAuto,
+                    "mp4" to s.containerMp4,
+                    "webm" to s.containerWebm,
+                ).forEach { (key, label) ->
+                    val selected = state.container.value == key
+                    Surface(
+                        color = if (selected) MaterialTheme.colorScheme.secondary else Color.Transparent,
+                        shape = PillShape,
+                        modifier = Modifier
+                            .clip(PillShape)
+                            .border(1.dp, if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant, PillShape)
+                            .clickable { state.setContainer(key) },
+                    ) {
+                        Text(
+                            label,
+                            color = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                s.containerHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs),
+            )
         }
         SectionHeader(s.concurrencyTitle)
         LoadersCard {
@@ -595,8 +660,15 @@ fun LibraryScreen(state: AppState, s: UiStrings) {
         if (entries.isEmpty()) {
             EmptyState(s.libraryEmpty, s.libraryEmptyHint, Modifier.weight(1f))
         } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                items(entries, key = { it.id }) { entry -> LibraryRow(entry, state, s) }
+            val libraryState = androidx.compose.foundation.lazy.rememberLazyListState()
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(state = libraryState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    items(entries, key = { it.id }) { entry -> LibraryRow(entry, state, s) }
+                }
+                app.loaders.ui.LoadersScrollbar(
+                    adapter = androidx.compose.foundation.rememberScrollbarAdapter(libraryState),
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight(),
+                )
             }
         }
     }

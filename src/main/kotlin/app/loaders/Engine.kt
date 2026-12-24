@@ -1,5 +1,7 @@
 package app.loaders
 
+import androidx.compose.ui.graphics.toComposeImageBitmap
+
 import java.io.File
 import java.util.ArrayDeque
 import java.util.concurrent.TimeUnit
@@ -126,6 +128,18 @@ class Engine(private val tools: Toolchain) {
         return null
     }
 
+    /** Reads the stream list for the picker. No download, no side effects. */
+    fun probeFormats(url: String, onResult: (List<Fmt>) -> Unit) {
+        thread(isDaemon = true, name = "loaders-formats") {
+            val ytDlp = tools.ytDlp()
+            if (ytDlp == null) {
+                onResult(emptyList())
+                return@thread
+            }
+            onResult(runCatching { Formats.probe(ytDlp, url) }.getOrDefault(emptyList()))
+        }
+    }
+
     private fun run(task: DownloadTask) {
         val ytDlp = tools.ytDlp()
         if (ytDlp == null) {
@@ -134,6 +148,18 @@ class Engine(private val tools: Toolchain) {
         }
         val ffmpeg = tools.ffmpeg()
         task.status.value = TaskStatus.DOWNLOADING
+
+        // Probe before anything else: the exact stream ids the phone would run, the
+        // picture to show while it downloads, and the title the file is named after.
+        // An empty probe (a direct media URL, an unsupported site) leaves the
+        // quality's own expression and the default naming in place.
+        val probed = runCatching { Formats.probeDetailed(ytDlp, task.url) }.getOrNull()
+        val selector = task.formatId ?: probed?.let { Formats.selector(it.formats, task.quality.id) }
+        probed?.thumbnail?.let { picture ->
+            task.thumbUrl.value = picture
+            loadRemoteThumb(task, picture)
+        }
+        probed?.title?.let { title -> task.outputBase.value = outputBase(task, title) }
 
         val command = mutableListOf<String>()
         command += ytDlp.absolutePath
@@ -145,7 +171,10 @@ class Engine(private val tools: Toolchain) {
             "--progress",
             "--no-simulate",
             "--encoding", "utf-8",
-            "--retries", "5",
+            "--socket-timeout", "25",
+            "--retries", "3",
+            "--fragment-retries", "3",
+            "--concurrent-fragments", "4",
             "--progress-template",
             "LOADERS|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|" +
                 "%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress._percent_str)s",
@@ -154,14 +183,38 @@ class Engine(private val tools: Toolchain) {
             "--print", "before_dl:LOADERS_TITLE|%(title)s",
             "--print", "after_move:LOADERS_FILE|%(filepath)s",
             "-P", task.outDir.absolutePath,
-            "-o", "%(title).150B [%(id)s].%(ext)s",
+            "-o", if (task.outputBase.value.isNotBlank()) task.outputBase.value + ".%(ext)s" else "%(title).150B.%(ext)s",
         )
         if (ffmpeg != null) {
             command += "--ffmpeg-location"
             command += ffmpeg.absolutePath
         }
         if (AppPaths.isWindows) command += "--windows-filenames"
-        command += task.quality.args
+        if (!selector.isNullOrBlank()) {
+            task.resolvedFormat.value = selector
+            command += listOf("-f", selector)
+        } else {
+            command += listOf("-f", task.quality.args[1])
+        }
+        // Container from the preference. AUTO keeps the phone's rule: mp4 unless
+        // both selected streams are webm.
+        val preference = task.container
+        val container = when (preference) {
+            "mp4", "webm" -> preference
+            else -> {
+                val picked = probed?.formats?.filter { f -> selector?.split("+")?.contains(f.id) == true }.orEmpty()
+                val allWebm = picked.isNotEmpty() && picked.all { it.ext == "webm" }
+                if (allWebm) "webm" else "mp4"
+            }
+        }
+        val extras = task.quality.extraArgs.toMutableList()
+        val mergeAt = extras.indexOf("--merge-output-format")
+        if (mergeAt >= 0 && mergeAt + 1 < extras.size) {
+            extras[mergeAt + 1] = container
+        } else if (!task.quality.audioOnly) {
+            extras += listOf("--merge-output-format", container)
+        }
+        command += extras
         command += task.url
 
         try {
@@ -189,6 +242,21 @@ class Engine(private val tools: Toolchain) {
             task.progress.value = 1f
             task.speed.value = ""
             task.eta.value = ""
+            // The phone's universal-playability pass: anything that is not
+            // H.264/AAC in an mp4 is re-encoded to that before the file is
+            // handed to the user.
+            if (!task.quality.audioOnly) {
+                val produced = task.outputFile.value
+                val ffprobe = tools.ffprobe()
+                if (produced != null && ffmpeg != null && ffprobe != null) {
+                    val info = Media.probe(ffprobe, produced)
+                    if (info != null && info.needsNormalisation) {
+                        task.phase.value = "convert"
+                        val converted = Media.normaliseToMp4(ffmpeg, produced)
+                        if (converted != null) task.outputFile.value = converted
+                    }
+                }
+            }
             task.thumbPath.value = findThumbnail(task.outputFile.value)
             if (task.subtitles) {
                 task.phase.value = "subtitles"
@@ -215,21 +283,38 @@ class Engine(private val tools: Toolchain) {
      * Second pass, on purpose: a missing or failing subtitle never touches the
      * video that already downloaded. Its exit code is ignored.
      */
+    /**
+     * Subtitles, the way the phone fetches them: one pass for the manual track,
+     * and the auto-generated track only when the manual pass produced nothing.
+     * A missing subtitle never touches the video that already landed.
+     */
     private fun fetchSubtitles(ytDlp: File, ffmpeg: File?, task: DownloadTask) {
         task.status.value = TaskStatus.SUBTITLES
+        val found = runSubtitlePass(ytDlp, ffmpeg, task, autoGenerated = false) ||
+            runSubtitlePass(ytDlp, ffmpeg, task, autoGenerated = true)
+        task.subtitleNote.value = if (found) "subs" else "nosubs"
+    }
+
+    private fun runSubtitlePass(ytDlp: File, ffmpeg: File?, task: DownloadTask, autoGenerated: Boolean): Boolean {
         val command = mutableListOf<String>()
         command += ytDlp.absolutePath
         command += listOf(
             "--no-playlist",
             "--no-warnings",
             "--no-color",
+            "--no-mtime",
             "--skip-download",
-            "--write-subs",
-            "--write-auto-subs",
+            "--socket-timeout", "25",
+            "--retries", "3",
+        )
+        command += if (autoGenerated) "--write-auto-subs" else "--write-subs"
+        command += listOf(
             "--sub-langs", "ar.*,ar,en.*,en",
+            "--sub-format", "srt/vtt/best",
             "--convert-subs", "srt",
+            "--sleep-subtitles", "2",
             "-P", task.outDir.absolutePath,
-            "-o", "%(title).150B [%(id)s].%(ext)s",
+            "-o", if (task.outputBase.value.isNotBlank()) task.outputBase.value + ".%(ext)s" else "%(title).150B.%(ext)s",
         )
         if (ffmpeg != null) {
             command += "--ffmpeg-location"
@@ -237,22 +322,71 @@ class Engine(private val tools: Toolchain) {
         }
         if (AppPaths.isWindows) command += "--windows-filenames"
         command += task.url
-        val found = runCatching {
+        val before = task.outDir.listFiles { file -> file.extension.equals("srt", true) }?.map { it.name }?.toSet().orEmpty()
+        runCatching {
             val process = ProcessBuilder(command).redirectErrorStream(true).start()
-            var sawSubtitle = false
             process.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 while (true) {
-                    val line = reader.readLine() ?: break
-                    if (line.contains("Writing video subtitles to:")) sawSubtitle = true
+                    if (reader.readLine() == null) break
                 }
             }
             process.waitFor(180, TimeUnit.SECONDS)
-            sawSubtitle
-        }.getOrDefault(false)
-        task.subtitleNote.value = if (found) "subs" else "nosubs"
+        }
+        val after = task.outDir.listFiles { file -> file.extension.equals("srt", true) }?.map { it.name }?.toSet().orEmpty()
+        return (after - before).isNotEmpty()
+    }
+
+    /**
+     * The phone's naming: <title>.<ext>, with " (1)", " (2)" when that name is
+     * taken. The extension is the container this task forces, so it is known
+     * before the download starts.
+     */
+    private fun outputBase(task: DownloadTask, title: String): String {
+        val ext = when {
+            task.quality.id == "audiomp3" -> "mp3"
+            task.quality.audioOnly -> "m4a"
+            else -> "mp4"
+        }
+        val safe = title
+            .replace(Regex("[\\\\/:*?\"<>|]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(140)
+            .ifBlank { "video" }
+        var name = safe
+        var index = 1
+        while (File(task.outDir, "$name.$ext").exists()) {
+            name = "$safe ($index)"
+            index++
+        }
+        return File(task.outDir, name).absolutePath
     }
 
     /** yt-dlp writes the thumbnail next to the video with the same base name. */
+    /**
+     * Fetches the advertised picture in the background so the row has a real
+     * image while the file is still downloading. Never blocks the download, and
+     * a failure just leaves the placeholder.
+     */
+    private fun loadRemoteThumb(task: DownloadTask, url: String) {
+        thread(isDaemon = true, name = "loaders-thumb-${task.id}") {
+            runCatching {
+                val client = java.net.http.HttpClient.newBuilder()
+                    .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+                    .build()
+                val request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
+                    .header("User-Agent", "LOADERS-desktop")
+                    .GET()
+                    .build()
+                val response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
+                if (response.statusCode() in 200..299) {
+                    val image = org.jetbrains.skia.Image.makeFromEncoded(response.body())
+                    if (!task.cancelled) task.thumbImage.value = image.toComposeImageBitmap()
+                }
+            }
+        }
+    }
+
     private fun findThumbnail(video: File?): String {
         if (video == null) return ""
         val base = video.nameWithoutExtension

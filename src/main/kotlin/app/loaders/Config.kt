@@ -88,6 +88,14 @@ object Config {
 
     fun qualityId(): String = props.getProperty("quality", "best")
 
+    /** Container for merged video: "auto" (mp4 unless both streams are webm), "mp4" or "webm". */
+    fun container(): String = props.getProperty("container", "auto")
+
+    fun saveContainer(value: String) {
+        props.setProperty("container", value)
+        save()
+    }
+
     fun saveQuality(id: String) {
         props.setProperty("quality", id)
         save()

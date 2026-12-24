@@ -1,22 +1,30 @@
 package app.loaders
 
 import androidx.compose.foundation.background
+import app.loaders.ui.LoadersScrollbar
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -54,10 +62,12 @@ import app.loaders.ui.GoldDeep
 import app.loaders.ui.Good
 import app.loaders.ui.Ink
 import app.loaders.ui.Line
+import app.loaders.ui.PillShape
 import app.loaders.ui.TextDim
 import app.loaders.ui.TextMain
 import app.loaders.ui.Thumb
 import java.io.File
+
 
 @Composable
 fun LoadersApp(state: AppState, showInput: Boolean = true) {
@@ -150,6 +160,14 @@ private fun Header(state: AppState, s: Strings) {
 
 @Composable
 private fun InputCard(state: AppState, s: Strings) {
+    // Read the stream list once the link settles, so the picker shows real choices.
+    LaunchedEffect(state.url.value) {
+        val link = state.url.value.trim()
+        if (link.isNotBlank()) {
+            kotlinx.coroutines.delay(700)
+            state.analyseFormats(link)
+        }
+    }
     Surface(
         color = Card,
         shape = RoundedCornerShape(16.dp),
@@ -180,8 +198,6 @@ private fun InputCard(state: AppState, s: Strings) {
                     ),
                 )
                 Spacer(Modifier.width(12.dp))
-                QualityPicker(state, s)
-                Spacer(Modifier.width(12.dp))
                 Button(
                     onClick = { state.startDownload() },
                     enabled = state.url.value.isNotBlank(),
@@ -197,7 +213,9 @@ private fun InputCard(state: AppState, s: Strings) {
                     Text(s.download, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
+            FormatPanel(state, s)
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     checked = state.subtitles.value,
@@ -224,42 +242,148 @@ private fun InputCard(state: AppState, s: Strings) {
     }
 }
 
+/**
+ * The phone's format picker, laid out under the link field instead of a dropdown:
+ * a video/audio mode toggle, the presets as chips, and the streams the probe
+ * returned as a list you can pick from directly.
+ */
 @Composable
-private fun QualityPicker(state: AppState, s: Strings) {
-    var expanded by remember { mutableStateOf(false) }
+private fun FormatPanel(state: AppState, s: Strings) {
     val lang = state.lang.value
-    Box {
-        TextButton(
-            onClick = { expanded = true },
-            modifier = Modifier
-                .height(52.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .border(1.dp, Line, RoundedCornerShape(10.dp)),
-        ) {
-            Text(
-                "${state.quality.value.label(lang)}  ▼",
-                color = TextMain,
-                fontSize = 14.sp,
-            )
+    val audioMode = state.formatMode.value == "audio"
+    val manual = state.manualFormat.value
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ModeChip(s.formatVideo, !audioMode) { state.setFormatMode("video") }
+            Spacer(Modifier.width(8.dp))
+            ModeChip(s.formatAudio, audioMode) { state.setFormatMode("audio") }
+            Spacer(Modifier.weight(1f))
+            if (state.formatsLoading.value) {
+                Text(s.formatsLoading, color = Gold, fontSize = 11.sp)
+            } else if (state.formats.isNotEmpty()) {
+                Text("${state.formats.size} ${s.formatsCount}", color = TextDim, fontSize = 11.sp)
+            }
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(CardHi),
+        Spacer(Modifier.height(10.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            QualityLevels.all.forEach { item ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            item.label(lang),
-                            color = if (item.id == state.quality.value.id) Gold else TextMain,
-                            fontSize = 14.sp,
-                        )
-                    },
-                    onClick = {
-                        state.setQuality(item)
-                        expanded = false
-                    },
+            val presets = if (audioMode) {
+                QualityLevels.all.filter { it.audioOnly }
+            } else {
+                QualityLevels.all.filter { !it.audioOnly }
+            }
+            presets.forEach { item ->
+                val selected = manual == null && state.quality.value.id == item.id
+                PresetChip(item.label(lang), selected) { state.pickPreset(item) }
+            }
+        }
+        val formats = state.formats.filter { if (audioMode) it.audioOnly else it.hasVideo }
+        if (formats.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            // Every stream has to be reachable: the list grows with the window up to
+            // a point, then scrolls on its own themed scrollbar.
+            val formatState = rememberLazyListState()
+            Box(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                LazyColumn(
+                    state = formatState,
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(formats, key = { it.id }) { item ->
+                        FormatRow(
+                            title = item.height?.let { "${it}p" } ?: (item.note ?: item.ext),
+                            detail = formatDetail(item),
+                            selected = manual?.id == item.id,
+                        ) { state.pickFormat(item) }
+                    }
+                }
+                LoadersScrollbar(
+                    adapter = androidx.compose.foundation.rememberScrollbarAdapter(formatState),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                )
+            }
+        }
+    }
+}
+
+private fun formatDetail(item: Fmt): String {
+    val codec = item.vcodec?.substringBefore('.')?.takeIf { it != "none" } ?: ""
+    val audio = item.acodec?.substringBefore('.')?.takeIf { it != "none" } ?: ""
+    val kbps = item.tbr?.let { "${it.toInt()}k" } ?: ""
+    return listOf(item.ext, codec, audio, kbps).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+@Composable
+private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        color = if (selected) Gold else Color.Transparent,
+        shape = PillShape,
+        modifier = Modifier
+            .clip(PillShape)
+            .border(1.dp, if (selected) Gold else Line, PillShape)
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            label,
+            color = if (selected) Ink else TextMain,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+        )
+    }
+}
+
+@Composable
+private fun PresetChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        color = if (selected) Gold.copy(alpha = 0.16f) else CardHi,
+        shape = RoundedCornerShape(9.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .border(1.dp, if (selected) Gold else Line, RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            label,
+            color = if (selected) Gold else TextMain,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun FormatRow(title: String, detail: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) Gold.copy(alpha = 0.18f) else CardHi)
+            .border(1.dp, if (selected) Gold else Line, RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+    ) {
+        Text(title, color = if (selected) Gold else TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(10.dp))
+        Text(detail, color = TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier
+                .size(16.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .border(2.dp, if (selected) Gold else Line, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Gold),
                 )
             }
         }
@@ -316,7 +440,9 @@ private fun DownloadList(state: AppState, s: Strings, modifier: Modifier = Modif
             it.status.value == TaskStatus.CANCELLED
     }
 
-    LazyColumn(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val listState = rememberLazyListState()
+    Box(modifier.fillMaxWidth()) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             SectionTitle(s.activeTitle, active.size)
         }
@@ -334,6 +460,11 @@ private fun DownloadList(state: AppState, s: Strings, modifier: Modifier = Modif
         } else {
             items(finished, key = { it.id }) { task -> FinishedRow(task, state, s) }
         }
+    }
+    LoadersScrollbar(
+        adapter = androidx.compose.foundation.rememberScrollbarAdapter(listState),
+        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+    )
     }
 }
 
@@ -450,7 +581,7 @@ private fun ActiveRow(task: DownloadTask, state: AppState, s: Strings) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp))
+                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp), remote = task.thumbImage.value)
                 Spacer(Modifier.width(12.dp))
                 Text(
                     task.displayName,
@@ -495,7 +626,7 @@ private fun FinishedRow(task: DownloadTask, state: AppState, s: Strings) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp))
+                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp), remote = task.thumbImage.value)
                 Spacer(Modifier.width(12.dp))
                 Text(
                     task.displayName,
