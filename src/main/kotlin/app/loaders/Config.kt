@@ -72,6 +72,20 @@ object Config {
         save()
     }
 
+    fun appearance(): String = props.getProperty("appearance", "dark")
+
+    fun saveAppearance(value: String) {
+        props.setProperty("appearance", value)
+        save()
+    }
+
+    fun concurrency(): Int = (props.getProperty("concurrency", "2").toIntOrNull() ?: 2).coerceIn(1, 4)
+
+    fun saveConcurrency(value: Int) {
+        props.setProperty("concurrency", value.coerceIn(1, 4).toString())
+        save()
+    }
+
     fun qualityId(): String = props.getProperty("quality", "best")
 
     fun saveQuality(id: String) {

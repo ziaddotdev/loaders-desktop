@@ -7,6 +7,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.loaders.library.LibraryEntry
+import app.loaders.library.LibraryStore
+import app.loaders.ui.Appearance
+import app.loaders.ui.Destination
+import app.loaders.ui.SettingsPage
+import app.loaders.ui.uiStrings
 import java.awt.Desktop
 import java.io.File
 import javax.swing.JFileChooser
@@ -22,6 +28,11 @@ class AppState {
     val downloadDir = mutableStateOf(Config.downloadDir())
     val subtitles = mutableStateOf(Config.subtitles())
     val tasks = mutableStateListOf<DownloadTask>()
+    val libraryEntries = mutableStateListOf<LibraryEntry>()
+    val destination = mutableStateOf(Destination.HOME)
+    val settingsPage = mutableStateOf(SettingsPage.ROOT)
+    val appearance = mutableStateOf(Appearance.valueOf(Config.appearance().uppercase()))
+    val concurrency = mutableStateOf(Config.concurrency())
 
     val toolState = mutableStateOf(ToolState.CHECKING)
     val toolProgress = mutableStateOf(0f)
@@ -35,8 +46,79 @@ class AppState {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val tools = Toolchain(AppPaths.binDir)
     private val engine = Engine(tools)
+    private val library = LibraryStore()
     private var nextId = 1
     private var bootstrapped = false
+
+    init {
+        engine.maxParallel = concurrency.value
+        engine.onFinished = { task -> recordInLibrary(task) }
+        libraryEntries.addAll(library.all())
+    }
+
+    private fun recordInLibrary(task: DownloadTask) {
+        val path = task.outputFile.value?.absolutePath ?: ""
+        val size = task.outputFile.value?.length() ?: 0L
+        val entry = LibraryEntry(
+            id = "task-${task.id}-${System.currentTimeMillis()}",
+            title = task.title.value.ifBlank { task.url },
+            path = path,
+            sizeBytes = size,
+            quality = task.quality.label(lang.value),
+            kind = if (task.quality.audioOnly) "audio" else "video",
+            timestamp = System.currentTimeMillis(),
+            url = task.url,
+            status = if (task.status.value == TaskStatus.DONE) "done" else "failed",
+            error = task.error.value ?: "",
+        )
+        library.add(entry)
+        libraryEntries.clear()
+        libraryEntries.addAll(library.all())
+    }
+
+    fun openEntry(entry: LibraryEntry) {
+        openFile(entry.file)
+    }
+
+    fun deleteEntry(entry: LibraryEntry) {
+        runCatching { if (entry.file.isFile) entry.file.delete() }
+        library.remove(entry.id)
+        libraryEntries.clear()
+        libraryEntries.addAll(library.all())
+    }
+
+    fun isDark(): Boolean = when (appearance.value) {
+        Appearance.LIGHT -> false
+        Appearance.DARK -> true
+        Appearance.SYSTEM -> true
+    }
+
+    fun appearanceLabel(s: app.loaders.ui.UiStrings): String = when (appearance.value) {
+        Appearance.DARK -> s.appearanceDark
+        Appearance.LIGHT -> s.appearanceLight
+        Appearance.SYSTEM -> s.appearanceSystem
+    }
+
+    fun setAppearance(value: Appearance) {
+        appearance.value = value
+        Config.saveAppearance(value.name.lowercase())
+    }
+
+    fun setLang(value: Lang) {
+        lang.value = value
+        Config.saveLang(value)
+    }
+
+    fun setConcurrency(value: Int) {
+        val next = value.coerceIn(1, 4)
+        concurrency.value = next
+        engine.maxParallel = next
+        Config.saveConcurrency(next)
+    }
+
+    fun updateEngines() {
+        retryTools()
+    }
 
     fun bootstrap() {
         if (bootstrapped) return

@@ -1,0 +1,656 @@
+package app.loaders.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.loaders.AppState
+import app.loaders.QualityLevels
+import app.loaders.Toolchain
+import app.loaders.library.LibraryEntry
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class Destination { HOME, DOWNLOADS, LIBRARY, SETTINGS, SUPPORT }
+enum class SettingsPage { ROOT, APPEARANCE, DOWNLOADS, ENGINES, ABOUT, LICENSES }
+enum class Appearance { DARK, LIGHT, SYSTEM }
+
+/** Copy for the screens added on top of the home screen. */
+class UiStrings(
+    val navHome: String,
+    val navDownloads: String,
+    val navLibrary: String,
+    val navSettings: String,
+    val settingsGeneral: String,
+    val settingsAppearance: String,
+    val settingsAppearanceDesc: String,
+    val settingsDownloads: String,
+    val settingsDownloadsDesc: String,
+    val settingsEngines: String,
+    val settingsEnginesDesc: String,
+    val settingsAdvanced: String,
+    val settingsAbout: String,
+    val settingsAboutDesc: String,
+    val settingsLicenses: String,
+    val settingsLicensesDesc: String,
+    val appearanceTitle: String,
+    val appearanceDark: String,
+    val appearanceLight: String,
+    val appearanceSystem: String,
+    val languageTitle: String,
+    val languageDesc: String,
+    val folderTitle: String,
+    val qualityTitle: String,
+    val qualityDesc: String,
+    val concurrencyTitle: String,
+    val concurrencyDesc: String,
+    val subtitlesTitle: String,
+    val subtitlesDesc: String,
+    val enginesTitle: String,
+    val enginesDesc: String,
+    val enginesUpdate: String,
+    val enginesYtDlp: String,
+    val enginesFfmpeg: String,
+    val aboutTitle: String,
+    val aboutVersion: String,
+    val aboutPrivacy: String,
+    val aboutPrivacyBody: String,
+    val licensesTitle: String,
+    val libraryTitle: String,
+    val librarySearch: String,
+    val libraryAll: String,
+    val libraryVideo: String,
+    val libraryAudio: String,
+    val libraryFailed: String,
+    val libraryEmpty: String,
+    val libraryEmptyHint: String,
+    val libraryOpen: String,
+    val libraryFolder: String,
+    val libraryDelete: String,
+    val libraryDetails: String,
+    val libraryPath: String,
+    val librarySize: String,
+    val libraryQuality: String,
+    val libraryDate: String,
+    val librarySource: String,
+    val libraryDeleteConfirm: String,
+    val back: String,
+    val downloadsTitle: String,
+    val homeTitle: String,
+    val navSupport: String,
+    val supportTitle: String,
+    val supportIntro: String,
+    val supportDescription: String,
+    val supportEmail: String,
+    val supportDiagnostics: String,
+    val supportDiagnosticsDesc: String,
+    val supportSend: String,
+    val supportSent: String,
+    val supportFailed: String,
+    val supportNeedDescription: String,
+    val supportPrivacy: String,
+)
+
+fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
+    navHome = "الرئيسية",
+    navDownloads = "التحميلات",
+    navLibrary = "المكتبة",
+    navSettings = "الإعدادات",
+    settingsGeneral = "عام",
+    settingsAppearance = "المظهر",
+    settingsAppearanceDesc = "الوضع الغامق أو الفاتح",
+    settingsDownloads = "التحميلات",
+    settingsDownloadsDesc = "المجلد والجودة والترجمة والتزامن",
+    settingsEngines = "المحرّكات والتحديثات",
+    settingsEnginesDesc = "yt-dlp و ffmpeg",
+    settingsAdvanced = "متقدّم",
+    settingsAbout = "عن التطبيق",
+    settingsAboutDesc = "الإصدار والخصوصية",
+    settingsLicenses = "التراخيص",
+    settingsLicensesDesc = "تراخيص المكتبات المستخدمة",
+    appearanceTitle = "المظهر",
+    appearanceDark = "غامق",
+    appearanceLight = "فاتح",
+    appearanceSystem = "حسب النظام",
+    languageTitle = "اللغة",
+    languageDesc = "عربي أو إنجليزي",
+    folderTitle = "مجلد التحميل",
+    qualityTitle = "الجودة الافتراضية",
+    qualityDesc = "اللي بتتختار أول ما تفتح التطبيق",
+    concurrencyTitle = "عدد التحميلات المتزامنة",
+    concurrencyDesc = "من ١ إلى ٤ تحميلات في نفس الوقت",
+    subtitlesTitle = "تنزيل الترجمة",
+    subtitlesDesc = "بتنزل جنب الفيديو لو متاحة",
+    enginesTitle = "المحرّكات",
+    enginesDesc = "الأدوات اللي بتنزّل الفيديو، بتتحدّث من GitHub",
+    enginesUpdate = "تحديث دلوقتي",
+    enginesYtDlp = "yt-dlp",
+    enginesFfmpeg = "ffmpeg",
+    aboutTitle = "عن التطبيق",
+    aboutVersion = "الإصدار",
+    aboutPrivacy = "الخصوصية",
+    aboutPrivacyBody = "مفيش تتبّع ولا إحصائيات ولا حسابات. الإنترنت بيستخدم في تنزيل الأدوات والفيديوهات اللي بتطلبها بس.",
+    licensesTitle = "التراخيص",
+    libraryTitle = "المكتبة",
+    librarySearch = "ابحث بالاسم",
+    libraryAll = "الكل",
+    libraryVideo = "فيديو",
+    libraryAudio = "صوت",
+    libraryFailed = "فشل",
+    libraryEmpty = "المكتبة فاضية",
+    libraryEmptyHint = "أي حاجة بتنزّلها بتتحفظ هنا",
+    libraryOpen = "فتح",
+    libraryFolder = "المجلد",
+    libraryDelete = "مسح",
+    libraryDetails = "التفاصيل",
+    libraryPath = "المسار",
+    librarySize = "الحجم",
+    libraryQuality = "الجودة",
+    libraryDate = "التاريخ",
+    librarySource = "المصدر",
+    libraryDeleteConfirm = "أكيد عايز تمسح الملف؟",
+    back = "رجوع",
+    downloadsTitle = "التحميلات",
+    homeTitle = "الرئيسية",
+    navSupport = "الدعم",
+    supportTitle = "الدعم",
+    supportIntro = "اكتب المشكلة، وهنبعتلك على نفس فورم الأندرويد.",
+    supportDescription = "وصف المشكلة (مطلوب)",
+    supportEmail = "إيميلك (اختياري)",
+    supportDiagnostics = "ابعت تفاصيل تقنية",
+    supportDiagnosticsDesc = "إصدار التطبيق والنظام وملخص منضّف للخطأ، من غير أي روابط أو مسارات أو أسماء",
+    supportSend = "إرسال",
+    supportSent = "اتبعتت، شكرًا",
+    supportFailed = "مش قادر أبعت دلوقتي، جرّب تاني",
+    supportNeedDescription = "اكتب وصف المشكلة الأول",
+    supportPrivacy = "مفيش تتبّع. اللي بتبعتة هو اللي مكتوب فوق بس.",
+) else UiStrings(
+    navHome = "Home",
+    navDownloads = "Downloads",
+    navLibrary = "Library",
+    navSettings = "Settings",
+    settingsGeneral = "General",
+    settingsAppearance = "Appearance",
+    settingsAppearanceDesc = "Dark or light mode",
+    settingsDownloads = "Downloads",
+    settingsDownloadsDesc = "Folder, quality, subtitles, concurrency",
+    settingsEngines = "Engines and updates",
+    settingsEnginesDesc = "yt-dlp and ffmpeg",
+    settingsAdvanced = "Advanced",
+    settingsAbout = "About",
+    settingsAboutDesc = "Version and privacy",
+    settingsLicenses = "Licenses",
+    settingsLicensesDesc = "Libraries this app uses",
+    appearanceTitle = "Appearance",
+    appearanceDark = "Dark",
+    appearanceLight = "Light",
+    appearanceSystem = "Follow system",
+    languageTitle = "Language",
+    languageDesc = "Arabic or English",
+    folderTitle = "Download folder",
+    qualityTitle = "Default quality",
+    qualityDesc = "Pre-selected when the app opens",
+    concurrencyTitle = "Simultaneous downloads",
+    concurrencyDesc = "One to four at a time",
+    subtitlesTitle = "Download subtitles",
+    subtitlesDesc = "Saved next to the video when available",
+    enginesTitle = "Engines",
+    enginesDesc = "The tools that do the downloading, updated from GitHub",
+    enginesUpdate = "Update now",
+    enginesYtDlp = "yt-dlp",
+    enginesFfmpeg = "ffmpeg",
+    aboutTitle = "About",
+    aboutVersion = "Version",
+    aboutPrivacy = "Privacy",
+    aboutPrivacyBody = "No tracking, no analytics, no accounts. The network is used only to fetch the tools and the videos you ask for.",
+    licensesTitle = "Licenses",
+    libraryTitle = "Library",
+    librarySearch = "Search by name",
+    libraryAll = "All",
+    libraryVideo = "Video",
+    libraryAudio = "Audio",
+    libraryFailed = "Failed",
+    libraryEmpty = "The library is empty",
+    libraryEmptyHint = "Everything you download lands here",
+    libraryOpen = "Open",
+    libraryFolder = "Folder",
+    libraryDelete = "Delete",
+    libraryDetails = "Details",
+    libraryPath = "Path",
+    librarySize = "Size",
+    libraryQuality = "Quality",
+    libraryDate = "Date",
+    librarySource = "Source",
+    libraryDeleteConfirm = "Delete this file?",
+    back = "Back",
+    downloadsTitle = "Downloads",
+    homeTitle = "Home",
+    navSupport = "Support",
+    supportTitle = "Support",
+    supportIntro = "Describe the problem and it goes to the same form the Android app uses.",
+    supportDescription = "What happened? (required)",
+    supportEmail = "Your email (optional)",
+    supportDiagnostics = "Attach technical details",
+    supportDiagnosticsDesc = "App version, OS, and a cleaned-up error summary. No links, paths or names",
+    supportSend = "Send",
+    supportSent = "Sent, thank you",
+    supportFailed = "Could not send right now, try again",
+    supportNeedDescription = "Write the description first",
+    supportPrivacy = "No tracking. Only what you see above is sent.",
+)
+
+@Composable
+fun SettingsRoot(state: AppState, s: UiStrings) {
+    val page = state.settingsPage.value
+    if (page == SettingsPage.ROOT) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Space.xl)) {
+            item {
+                SectionHeader(s.settingsGeneral)
+                LoadersCard {
+                    NavRow(Icons.Outlined.Palette, s.settingsAppearance, s.settingsAppearanceDesc, state.appearanceLabel(s)) { state.settingsPage.value = SettingsPage.APPEARANCE }
+                    Divider()
+                    NavRow(Icons.Outlined.Download, s.settingsDownloads, s.settingsDownloadsDesc) { state.settingsPage.value = SettingsPage.DOWNLOADS }
+                    Divider()
+                    NavRow(Icons.Outlined.SystemUpdate, s.settingsEngines, s.settingsEnginesDesc) { state.settingsPage.value = SettingsPage.ENGINES }
+                }
+            }
+            item {
+                SectionHeader(s.settingsAbout)
+                LoadersCard {
+                    NavRow(Icons.Outlined.Info, s.settingsAbout, s.settingsAboutDesc) { state.settingsPage.value = SettingsPage.ABOUT }
+                    Divider()
+                    NavRow(Icons.Outlined.VerifiedUser, s.settingsLicenses, s.settingsLicensesDesc) { state.settingsPage.value = SettingsPage.LICENSES }
+                    Divider()
+                    NavRow(Icons.Outlined.Email, s.navSupport, s.supportIntro) { state.destination.value = Destination.SUPPORT }
+                }
+            }
+        }
+        return
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = Space.sm)) {
+            IconButton(onClick = { state.settingsPage.value = SettingsPage.ROOT }) {
+                Icon(Icons.Outlined.ArrowBack, contentDescription = s.back, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                when (page) {
+                    SettingsPage.APPEARANCE -> s.appearanceTitle
+                    SettingsPage.DOWNLOADS -> s.settingsDownloads
+                    SettingsPage.ENGINES -> s.enginesTitle
+                    SettingsPage.ABOUT -> s.aboutTitle
+                    SettingsPage.LICENSES -> s.licensesTitle
+                    SettingsPage.ROOT -> ""
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        when (page) {
+            SettingsPage.APPEARANCE -> AppearancePage(state, s)
+            SettingsPage.DOWNLOADS -> DownloadsSettingsPage(state, s)
+            SettingsPage.ENGINES -> EnginesPage(state, s)
+            SettingsPage.ABOUT -> AboutPage(state, s)
+            SettingsPage.LICENSES -> LicensesPage(state, s)
+            SettingsPage.ROOT -> Unit
+        }
+    }
+}
+
+@Composable
+private fun AppearancePage(state: AppState, s: UiStrings) {
+    Column {
+        SectionHeader(s.appearanceTitle)
+        LoadersCard {
+            ChoiceRow(s.appearanceDark, state.appearance.value == Appearance.DARK) { state.setAppearance(Appearance.DARK) }
+            Divider()
+            ChoiceRow(s.appearanceLight, state.appearance.value == Appearance.LIGHT) { state.setAppearance(Appearance.LIGHT) }
+            Divider()
+            ChoiceRow(s.appearanceSystem, state.appearance.value == Appearance.SYSTEM) { state.setAppearance(Appearance.SYSTEM) }
+        }
+        SectionHeader(s.languageTitle)
+        LoadersCard {
+            ChoiceRow("العربية", state.lang.value == app.loaders.Lang.AR) { state.setLang(app.loaders.Lang.AR) }
+            Divider()
+            ChoiceRow("English", state.lang.value == app.loaders.Lang.EN) { state.setLang(app.loaders.Lang.EN) }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = Space.md, vertical = Space.sm),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Text("✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+        }
+    }
+}
+
+@Composable
+private fun DownloadsSettingsPage(state: AppState, s: UiStrings) {
+    Column {
+        SectionHeader(s.folderTitle)
+        LoadersCard {
+            NavRow(
+                Icons.Outlined.FolderOpen,
+                state.downloadDir.value.absolutePath,
+                null,
+                s.libraryFolder,
+            ) { state.pickFolder() }
+            Divider()
+            SwitchRow(Icons.Outlined.Download, s.subtitlesTitle, s.subtitlesDesc, state.subtitles.value) { state.setSubtitles(it) }
+        }
+        SectionHeader(s.qualityTitle)
+        LoadersCard {
+            QualityLevels.all.forEachIndexed { index, quality ->
+                if (index > 0) Divider()
+                ChoiceRow(quality.label(state.lang.value), state.quality.value.id == quality.id) { state.setQuality(quality) }
+            }
+        }
+        SectionHeader(s.concurrencyTitle)
+        LoadersCard {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Space.md)) {
+                Text(
+                    "${state.concurrency.value}",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.width(Space.md))
+                Column(Modifier.weight(1f)) {
+                    Text(s.concurrencyTitle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    Text(s.concurrencyDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { state.setConcurrency(state.concurrency.value - 1) }) { Text("−") }
+                TextButton(onClick = { state.setConcurrency(state.concurrency.value + 1) }) { Text("+") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnginesPage(state: AppState, s: UiStrings) {
+    val toolchain = remember { Toolchain(app.loaders.AppPaths.binDir) }
+    Column {
+        SectionHeader(s.enginesTitle)
+        LoadersCard {
+            Text(
+                s.enginesDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs),
+            )
+            Divider()
+            NavRow(Icons.Outlined.Code, s.enginesYtDlp, toolchain.ytDlp()?.absolutePath ?: "—", null) { state.updateEngines() }
+            Divider()
+            NavRow(Icons.Outlined.Code, s.enginesFfmpeg, toolchain.ffmpeg()?.absolutePath ?: "—", null) { state.updateEngines() }
+            Divider()
+            Row(Modifier.padding(Space.md), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (state.toolState.value == app.loaders.ToolState.FETCHING) "${(state.toolProgress.value * 100).toInt()}%" else "",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = { state.updateEngines() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    shape = PillShape,
+                ) { Text(s.enginesUpdate) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutPage(state: AppState, s: UiStrings) {
+    Column {
+        SectionHeader(s.aboutTitle)
+        LoadersCard {
+            Row(Modifier.padding(Space.md)) {
+                Text(s.aboutVersion, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text("0.2.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Divider()
+            Column(Modifier.padding(Space.md)) {
+                Text(s.aboutPrivacy, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(Space.xxs))
+                Text(s.aboutPrivacyBody, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LicensesPage(state: AppState, s: UiStrings) {
+    val items = listOf(
+        "yt-dlp" to "Unlicense",
+        "FFmpeg" to "LGPL 2.1+",
+        "Kotlin" to "Apache 2.0",
+        "Compose Multiplatform" to "Apache 2.0",
+        "IBM Plex Sans Arabic" to "SIL OFL 1.1",
+        "Space Grotesk" to "SIL OFL 1.1",
+        "JetBrains Mono" to "SIL OFL 1.1",
+    )
+    Column {
+        SectionHeader(s.licensesTitle)
+        LoadersCard {
+            items.forEachIndexed { index, item ->
+                if (index > 0) Divider()
+                Row(Modifier.padding(horizontal = Space.md, vertical = Space.sm)) {
+                    Text(item.first, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    Text(item.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LibraryScreen(state: AppState, s: UiStrings) {
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("all") }
+    val entries = state.libraryEntries.filter { entry ->
+        val matchesQuery = query.isBlank() || entry.title.contains(query, ignoreCase = true)
+        val matchesFilter = when (filter) {
+            "video" -> entry.kind == "video"
+            "audio" -> entry.kind == "audio"
+            "failed" -> entry.status == "failed"
+            else -> true
+        }
+        matchesQuery && matchesFilter
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            placeholder = { Text(s.librarySearch, style = MaterialTheme.typography.bodyMedium) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+        )
+        Spacer(Modifier.height(Space.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            listOf("all" to s.libraryAll, "video" to s.libraryVideo, "audio" to s.libraryAudio, "failed" to s.libraryFailed).forEach { (key, label) ->
+                FilterChip(label, filter == key) { filter = key }
+            }
+        }
+        Spacer(Modifier.height(Space.sm))
+        if (entries.isEmpty()) {
+            EmptyState(s.libraryEmpty, s.libraryEmptyHint, Modifier.weight(1f))
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                items(entries, key = { it.id }) { entry -> LibraryRow(entry, state, s) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = PillShape,
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs),
+        )
+    }
+}
+
+@Composable
+private fun LibraryRow(entry: LibraryEntry, state: AppState, s: UiStrings) {
+    var expanded by remember { mutableStateOf(false) }
+    val exists = entry.file.exists()
+    LoadersCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (entry.kind == "audio") Icons.Outlined.PlayArrow else Icons.Outlined.VideoLibrary,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(Space.md))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    entry.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOf(entry.sizeText(), entry.quality, formatDate(entry.timestamp)).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (entry.status == "failed") {
+                StatusBadge(s.libraryFailed, MaterialTheme.colorScheme.error)
+            } else if (!exists) {
+                StatusBadge("—", MaterialTheme.colorScheme.outline)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs)) {
+            TextButton(onClick = { expanded = !expanded }) { Text(s.libraryDetails) }
+            Spacer(Modifier.weight(1f))
+            if (exists && entry.status != "failed") {
+                TextButton(onClick = { state.openEntry(entry) }) { Text(s.libraryOpen) }
+                TextButton(onClick = { state.openFolder(entry.file.parentFile ?: state.downloadDir.value) }) { Text(s.libraryFolder) }
+            }
+            TextButton(onClick = { state.deleteEntry(entry) }) {
+                Text(s.libraryDelete, color = MaterialTheme.colorScheme.error)
+            }
+        }
+        if (expanded) {
+            Column(Modifier.padding(top = Space.xs)) {
+                DetailLine(s.libraryPath, entry.path)
+                if (entry.sizeText().isNotBlank()) DetailLine(s.librarySize, entry.sizeText())
+                DetailLine(s.libraryQuality, entry.quality)
+                DetailLine(s.libraryDate, formatDate(entry.timestamp))
+                if (entry.url.isNotBlank()) DetailLine(s.librarySource, entry.url)
+                if (entry.error.isNotBlank()) DetailLine(s.libraryFailed, entry.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(88.dp),
+        )
+        Text(
+            ltr(value),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private fun formatDate(timestamp: Long): String {
+    if (timestamp <= 0L) return ""
+    return runCatching {
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(timestamp))
+    }.getOrDefault("")
+}

@@ -14,9 +14,12 @@ class Engine(private val tools: Toolchain) {
     private val queue = ArrayDeque<DownloadTask>()
     private val lock = Any()
     private var running = 0
-    private val maxParallel = 2
+    var maxParallel = 2
 
-    /** Queues a download. At most two run at a time so the network stays usable. */
+    /** Called when a task reaches DONE or FAILED, so the library can record it. */
+    var onFinished: ((DownloadTask) -> Unit)? = null
+
+    /** Queues a download. At most [maxParallel] run at a time so the network stays usable. */
     fun enqueue(task: DownloadTask) {
         synchronized(lock) {
             task.cancelled = false
@@ -192,6 +195,7 @@ class Engine(private val tools: Toolchain) {
                 return
             }
             task.status.value = TaskStatus.DONE
+            runCatching { onFinished?.invoke(task) }
         } catch (t: Throwable) {
             if (task.cancelled) {
                 task.status.value = TaskStatus.CANCELLED
@@ -247,6 +251,7 @@ class Engine(private val tools: Toolchain) {
     private fun fail(task: DownloadTask, message: String) {
         task.error.value = message
         task.status.value = TaskStatus.FAILED
+        runCatching { onFinished?.invoke(task) }
     }
 
     private fun handleLine(line: String, task: DownloadTask) {

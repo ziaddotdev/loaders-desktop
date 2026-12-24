@@ -47,40 +47,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 
-val Gold = Color(0xFFD9B65C)
-val GoldDeep = Color(0xFF8A6D2A)
-val Ink = Color(0xFF12100B)
-val Bg = Color(0xFF0C0C0E)
-val Card = Color(0xFF15151A)
-val CardHi = Color(0xFF1D1D24)
-val Line = Color(0xFF2A2A33)
-val TextMain = Color(0xFFEDEDF0)
-val TextDim = Color(0xFF9A9AA4)
-val Danger = Color(0xFFE0675A)
-val Good = Color(0xFF66C58F)
+val Gold = Color(0xFFFFD400)
+val GoldDeep = Color(0xFF332C08)
+val Ink = Color(0xFF171717)
+val Bg = Color(0xFF101010)
+val Card = Color(0xFF161616)
+val CardHi = Color(0xFF242424)
+val Line = Color(0xFF34322E)
+val TextMain = Color(0xFFF5F5F5)
+val TextDim = Color(0xFFBEBAB0)
+val Danger = Color(0xFFFFB4AB)
+val Good = Color(0xFF5EE096)
 
 @Composable
-fun LoadersTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Gold,
-            onPrimary = Ink,
-            secondary = GoldDeep,
-            background = Bg,
-            onBackground = TextMain,
-            surface = Card,
-            onSurface = TextMain,
-            surfaceVariant = CardHi,
-            onSurfaceVariant = TextDim,
-            error = Danger,
-        ),
-        typography = Typography(),
-        content = content,
-    )
-}
-
-@Composable
-fun LoadersApp(state: AppState) {
+fun LoadersApp(state: AppState, showInput: Boolean = true) {
     val lang by state.lang
     val s = strings(lang)
 
@@ -92,9 +72,11 @@ fun LoadersApp(state: AppState) {
             .background(Bg)
             .padding(horizontal = 28.dp, vertical = 22.dp),
     ) {
-        Header(state, s)
-        Spacer(Modifier.height(20.dp))
-        InputCard(state, s)
+        if (showInput) {
+            Header(state, s)
+            Spacer(Modifier.height(20.dp))
+            InputCard(state, s)
+        }
         if (state.toolState.value != ToolState.READY) {
             Spacer(Modifier.height(14.dp))
             ToolsBanner(state, s)
@@ -115,14 +97,6 @@ fun LoadersApp(state: AppState) {
 private fun Header(state: AppState, s: Strings) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column {
-            Text(
-                text = "LOADERS",
-                color = Gold,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 7.sp,
-            )
-            Spacer(Modifier.height(4.dp))
             Text(s.tagline, color = TextDim, fontSize = 13.sp)
         }
         Spacer(Modifier.weight(1f))
@@ -173,7 +147,7 @@ private fun InputCard(state: AppState, s: Strings) {
                         containerColor = Gold,
                         contentColor = Ink,
                         disabledContainerColor = GoldDeep.copy(alpha = 0.4f),
-                        disabledContentColor = Ink.copy(alpha = 0.6f),
+                        disabledContentColor = TextDim.copy(alpha = 0.9f),
                     ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.height(52.dp),

@@ -17,6 +17,7 @@ dependencies {
     implementation(compose.desktop.common)
     implementation(compose.foundation)
     implementation(compose.material3)
+    implementation(compose.materialIconsExtended)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
     implementation("org.jetbrains.skiko:skiko-awt-runtime-linux-x64:$skikoVersion")
     implementation("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:$skikoVersion")
@@ -31,6 +32,15 @@ compose.desktop {
             packageVersion = "0.1.0"
             description = "LOADERS - video downloader"
             vendor = "LOADERS"
+            windows {
+                iconFile.set(project.file("packaging/icon.ico"))
+                menu = false
+                shortcut = true
+                perUserInstall = true
+            }
+            linux {
+                iconFile.set(project.file("packaging/icon.png"))
+            }
             modules(
                 "java.net.http",
                 "java.desktop",

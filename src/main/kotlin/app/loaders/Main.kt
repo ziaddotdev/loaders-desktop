@@ -1,14 +1,49 @@
 package app.loaders
 
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.loaders.ui.BrandDisplayFont
+import app.loaders.ui.Destination
+import app.loaders.ui.LoadersTheme
+import app.loaders.ui.Space
+import app.loaders.ui.LibraryScreen
+import app.loaders.ui.SettingsRoot
+import app.loaders.ui.uiStrings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -31,15 +66,27 @@ fun main(args: Array<String>) {
                 exitApplication()
             },
             title = "LOADERS",
-            state = rememberWindowState(width = 1060.dp, height = 740.dp),
+            state = rememberWindowState(width = 1120.dp, height = 780.dp),
         ) {
-            val lang = state.lang.value
+            val arabic = state.lang.value == Lang.AR
+            val strings = uiStrings(arabic)
             CompositionLocalProvider(
-                LocalLayoutDirection provides if (lang == Lang.AR) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                LoadersTheme {
+                LoadersTheme(dark = state.isDark()) {
                     Surface(color = MaterialTheme.colorScheme.background) {
-                        LoadersApp(state)
+                        Row(Modifier.fillMaxSize()) {
+                            NavRail(state, strings)
+                            Box(Modifier.weight(1f).padding(start = Space.lg, top = Space.lg, end = Space.lg, bottom = Space.md)) {
+                                when (state.destination.value) {
+                                    Destination.HOME -> LoadersApp(state, showInput = true)
+                                    Destination.DOWNLOADS -> LoadersApp(state, showInput = false)
+                                    Destination.LIBRARY -> LibraryScreen(state, strings)
+                                    Destination.SETTINGS -> SettingsRoot(state, strings)
+                                    Destination.SUPPORT -> app.loaders.ui.SupportScreen(state, strings)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -47,14 +94,74 @@ fun main(args: Array<String>) {
     }
 }
 
-/**
- * Headless path used by the build to prove the engine works end to end:
- * `--cli-download <url> [qualityId] [outDir]`
- */
+@Composable
+private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
+    Column(
+        modifier = Modifier
+            .width(210.dp)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(vertical = Space.lg, horizontal = Space.sm),
+    ) {
+        Text(
+            text = "LOADERS",
+            fontFamily = BrandDisplayFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 20.sp,
+            letterSpacing = 4.sp,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = Space.sm, bottom = Space.lg),
+        )
+        RailItem(Icons.Outlined.Home, strings.navHome, state.destination.value == Destination.HOME) {
+            state.destination.value = Destination.HOME
+        }
+        RailItem(Icons.Outlined.Download, strings.navDownloads, state.destination.value == Destination.DOWNLOADS) {
+            state.destination.value = Destination.DOWNLOADS
+        }
+        RailItem(Icons.Outlined.VideoLibrary, strings.navLibrary, state.destination.value == Destination.LIBRARY) {
+            state.destination.value = Destination.LIBRARY
+        }
+        RailItem(Icons.Outlined.Email, strings.navSupport, state.destination.value == Destination.SUPPORT) {
+            state.destination.value = Destination.SUPPORT
+        }
+        RailItem(Icons.Outlined.Settings, strings.navSettings, state.destination.value == Destination.SETTINGS) {
+            state.settingsPage.value = app.loaders.ui.SettingsPage.ROOT
+            state.destination.value = Destination.SETTINGS
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = if (state.lang.value == Lang.AR) "الإصدار 0.2.0" else "Version 0.2.0",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = Space.sm),
+        )
+    }
+}
+
+@Composable
+private fun RailItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val container = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+    val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .background(container, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = Space.sm, vertical = Space.xs + 2.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Space.sm))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = content)
+    }
+}
+
+/** Headless path used by the build to prove the engine works end to end. */
 private fun cliDownload(args: Array<String>) {
     val url = args.getOrNull(1)
     if (url == null) {
-        println("usage: --cli-download <url> [qualityId] [outDir]")
+        println("usage: --cli-download <url> [qualityId] [outDir] [nosubs]")
         return
     }
     val quality = QualityLevels.byId(args.getOrNull(2) ?: "best")
