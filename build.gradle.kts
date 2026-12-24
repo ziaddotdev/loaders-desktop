@@ -1,0 +1,62 @@
+plugins {
+    kotlin("jvm") version "2.0.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
+    id("org.jetbrains.compose") version "1.7.3"
+}
+
+group = "app.loaders"
+version = "0.1.0"
+
+val skikoVersion = providers.gradleProperty("skiko.version").getOrElse("0.8.18")
+
+kotlin {
+    jvmToolchain(21)
+}
+
+dependencies {
+    implementation(compose.desktop.common)
+    implementation(compose.foundation)
+    implementation(compose.material3)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
+    implementation("org.jetbrains.skiko:skiko-awt-runtime-linux-x64:$skikoVersion")
+    implementation("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:$skikoVersion")
+}
+
+compose.desktop {
+    application {
+        mainClass = "app.loaders.MainKt"
+
+        nativeDistributions {
+            packageName = "LOADERS"
+            packageVersion = "0.1.0"
+            description = "LOADERS - video downloader"
+            vendor = "LOADERS"
+            modules(
+                "java.net.http",
+                "java.desktop",
+                "java.logging",
+                "java.prefs",
+                "java.naming",
+                "java.management",
+                "jdk.crypto.ec",
+            )
+        }
+    }
+}
+
+// One jar with every dependency inside, including the Skiko native runtimes for
+// Windows and Linux. The Windows distribution runs this jar on a jlinked runtime.
+tasks.register<Jar>("fatJar") {
+    group = "build"
+    archiveFileName.set("loaders.jar")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest { attributes["Main-Class"] = "app.loaders.MainKt" }
+    from(sourceSets.main.get().output)
+    dependsOn(configurations.runtimeClasspath)
+    from({
+        configurations.runtimeClasspath.get()
+            .filter { it.name.endsWith(".jar") }
+            .map { zipTree(it) }
+    })
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/INDEX.LIST", "module-info.class")
+}

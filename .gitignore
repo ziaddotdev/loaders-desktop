@@ -1,0 +1,9 @@
+build/
+.gradle/
+dist/out/
+dist/work/
+*.zip
+local.properties
+.idea/
+*.iml
+.DS_Store
