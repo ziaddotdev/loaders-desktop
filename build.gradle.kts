@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "app.loaders"
-version = "0.7.3"
+version = "0.7.4"
 
 val skikoVersion = providers.gradleProperty("skiko.version").getOrElse("0.8.18")
 
@@ -29,7 +29,7 @@ compose.desktop {
 
         nativeDistributions {
             packageName = "LOADERS"
-            packageVersion = "0.7.3"
+            packageVersion = "0.7.4"
             description = "LOADERS - video downloader"
             vendor = "LOADERS"
             windows {
@@ -75,7 +75,7 @@ tasks.register<Jar>("fatJar") {
 // that the folder it is about to swap in really is the version it downloaded.
 //
 // jpackage names the app's own jar after the project plus a content hash
-// (loaders-desktop-0.7.3-1b6d9efd.jar). The in-app updater looks for the fixed
+// (loaders-desktop-0.7.4-1b6d9efd.jar). The in-app updater looks for the fixed
 // name app/loaders.jar, and an app that is already installed cannot be taught a
 // new name, so the image is fixed here instead: the jar is renamed to
 // loaders.jar and LOADERS.cfg is pointed at it. This runs on the app image that

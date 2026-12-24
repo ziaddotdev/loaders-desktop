@@ -7,13 +7,41 @@ import java.util.Properties
 object AppPaths {
     val isWindows: Boolean = System.getProperty("os.name").lowercase().contains("win")
 
-    val baseDir: File by lazy {
-        val root = if (isWindows) {
-            System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home")
+    private val root: File
+        get() = if (isWindows) {
+            File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"))
         } else {
-            System.getenv("XDG_DATA_HOME") ?: (System.getProperty("user.home") + "/.local/share")
+            File(System.getenv("XDG_DATA_HOME") ?: (System.getProperty("user.home") + "/.local/share"))
         }
-        File(root, if (isWindows) "LOADERS" else "loaders").apply { mkdirs() }
+
+    /**
+     * Where the user's own files live: settings, the download list, the log and
+     * the engines. On Windows this is deliberately NOT the install folder
+     * (%LOCALAPPDATA%\LOADERS): the updater replaces that whole folder, and
+     * anything inside it would go with it. This path survives an update.
+     */
+    val baseDir: File by lazy {
+        val dir = File(root, if (isWindows) "LOADERS-data" else "loaders").apply { mkdirs() }
+        if (isWindows) migrateFromImageFolder(File(root, "LOADERS"), dir)
+        dir
+    }
+
+    /** One-time carry-over from the old layout, which kept user files in the image folder. */
+    private fun migrateFromImageFolder(old: File, new: File) {
+        if (old.absolutePath == new.absolutePath || !old.isDirectory) return
+        for (name in listOf("config.properties", "library.tsv", "last-run.log")) {
+            val src = File(old, name)
+            val dst = File(new, name)
+            if (src.isFile && !dst.exists()) runCatching { src.copyTo(dst) }
+        }
+        val oldBin = File(old, "bin")
+        if (oldBin.isDirectory) {
+            val newBin = File(new, "bin").apply { mkdirs() }
+            oldBin.listFiles()?.forEach { file ->
+                val dst = File(newBin, file.name)
+                if (file.isFile && !dst.exists()) runCatching { file.copyTo(dst) }
+            }
+        }
     }
 
     val binDir: File by lazy { File(baseDir, "bin").apply { mkdirs() } }

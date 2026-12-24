@@ -132,6 +132,8 @@ jobs:
           $lines += ""
           $lines += "Unzip it and run LOADERS.exe. Same app as the installer. The in-app updater always downloads the zip, because it swaps the app folder in place."
           $lines += ""
+          $lines += "**Updating from 0.7.2 or older:** those builds cannot update themselves from inside the app, because their update check looks for a file that never existed. Install this version once by hand with the MSI above. From 0.7.3 onward, updates happen inside the app."
+          $lines += ""
           $lines += "## ويندوز 10 و11"
           $lines += ""
           if ($hasMsi) {
@@ -145,6 +147,8 @@ jobs:
           $lines += "[LOADERS-windows-x64.zip]($base/LOADERS-windows-x64.zip)"
           $lines += ""
           $lines += "فك الضغط وشغّل LOADERS.exe. نفس البرنامج اللي في المُثبِّت. التحديث من جوه البرنامج بينزّل الـ zip دايمًا، لأنه بيستبدل مجلد البرنامج نفسه."
+          $lines += ""
+          $lines += "**لو انت على ٠.٧.٢ أو أقدم:** النسخ دي مش بتحدّث نفسها من جوه البرنامج، لأن فحص التحديث فيها بيدوّر على ملف مش موجود أصلًا. نزّل الـ MSI اللي فوق وسطّبه بإيدك مرة واحدة. من ٠.٧.٣ ورايح التحديث بيشتغل من جوه البرنامج."
           Set-Content -Path notes.md -Value $lines -Encoding utf8
           $assets = @("LOADERS-windows-x64.zip")
           if ($hasMsi) { $assets += "LOADERS-windows-x64.msi" }
@@ -163,3 +167,4 @@ jobs:
           gh release upload $tag $assets --repo $repo --clobber
           if ($LASTEXITCODE -ne 0) { throw "release upload failed" }
           gh release view $tag --repo $repo --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size)")'
+

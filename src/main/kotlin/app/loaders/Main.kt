@@ -1,5 +1,6 @@
 package app.loaders
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -74,6 +76,14 @@ private fun runMain(args: Array<String>) {
         // used to prove the crash dialog on a real run
         error("deliberate test failure from --crash-test")
     }
+    if (args.isNotEmpty() && args[0] == "--cli-paths") {
+        println("data=" + app.loaders.AppPaths.baseDir.absolutePath)
+        println("config=" + app.loaders.AppPaths.configFile.absolutePath)
+        println("log=" + app.loaders.AppPaths.logFile.absolutePath)
+        println("bin=" + app.loaders.AppPaths.binDir.absolutePath)
+        println("image=" + app.loaders.updates.Updater.installDir().absolutePath)
+        return
+    }
     if (args.isNotEmpty() && args[0] == "--cli-check-image") {
         val dir = File(args[1])
         val ver = args.getOrNull(2).orEmpty()
@@ -108,6 +118,17 @@ private fun runMain(args: Array<String>) {
             println("result=${file.absolutePath}")
             println("after=$before")
         }
+        return
+    }
+    if (args.isNotEmpty() && args[0] == "--cli-changelog") {
+        // prints the entry the update area would show, in both languages
+        val ver = args.getOrNull(1) ?: app.loaders.updates.APP_VERSION
+        val en = app.loaders.updates.Changelog.lines(ver, false)
+        val ar = app.loaders.updates.Changelog.lines(ver, true)
+        println("version=" + ver + " entry=" + app.loaders.updates.Changelog.has(ver))
+        if (en.isEmpty()) println("none: no written changes for this version")
+        en.forEach { println("en: " + it) }
+        ar.forEach { println("ar: " + it) }
         return
     }
     if (args.isNotEmpty() && args[0] == "--cli-probe") {
@@ -248,6 +269,31 @@ private fun NavRail(state: AppState, strings: app.loaders.ui.UiStrings) {
             state.destination.value = Destination.SETTINGS
         }
         Spacer(Modifier.weight(1f))
+        val qr = remember {
+            runCatching {
+                val bytes = object {}.javaClass.getResourceAsStream("/qr-phone.png")?.readBytes()
+                    ?: return@runCatching null
+                org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
+            }.getOrNull()
+        }
+        if (qr != null) {
+            val label = if (state.lang.value == Lang.AR) "التطبيق على أندرويد" else "LOADERS on Android"
+            Column(modifier = Modifier.padding(start = Space.sm, bottom = Space.md)) {
+                Image(
+                    bitmap = qr,
+                    contentDescription = label,
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(6.dp)),
+                )
+                Spacer(Modifier.size(Space.xs))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Text(
             text = if (state.lang.value == Lang.AR) "الإصدار " + app.loaders.ui.ltr(app.loaders.updates.APP_VERSION) else "Version " + app.loaders.updates.APP_VERSION,
             style = MaterialTheme.typography.labelSmall,
