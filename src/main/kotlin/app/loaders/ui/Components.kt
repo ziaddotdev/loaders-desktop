@@ -263,6 +263,20 @@ fun Thumb(path: String?, modifier: Modifier = Modifier) {
 
 
 /**
+ * Digit size for the count inside the activity indicator.
+ *
+ * The morphing polygon is at its narrowest 18x14dp inside the 30dp slot (measured
+ * on the real render), so the digits are sized to clear that state at 1x and to
+ * scale with it: 15sp for one glyph, 13sp for two, 9sp for "99+". Anything
+ * larger pokes out of the shape for a frame or two while it rotates.
+ */
+fun badgeFontSize(label: String): androidx.compose.ui.unit.TextUnit = when {
+    label.length > 2 -> 9.sp
+    label.length > 1 -> 13.sp
+    else -> 15.sp
+}
+
+/**
  * The Downloads slot in the rail: the Material 3 LoadingIndicator with the
  * running count sitting optically in the middle of the slot. Centred on the
  * 30dp slot, not on the shape's current outline, so the digits never drift as
@@ -272,7 +286,7 @@ fun Thumb(path: String?, modifier: Modifier = Modifier) {
 @Composable
 fun DownloadsActivityBadge(count: Int, modifier: Modifier = Modifier, slot: Dp = 30.dp) {
     val label = if (count > 99) "99+" else count.toString()
-    val fontSize = if (label.length > 2) 8.sp else 11.sp
+    val fontSize = badgeFontSize(label)
     Box(modifier.size(slot), contentAlignment = Alignment.Center) {
         LoadingIndicator(
             modifier = Modifier.size(slot),
@@ -287,8 +301,9 @@ fun DownloadsActivityBadge(count: Int, modifier: Modifier = Modifier, slot: Dp =
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            // optical centring: glyph boxes carry a little extra on the right and bottom
-            modifier = Modifier.align(Alignment.Center).offset(x = (-0.5).dp, y = (-0.5).dp),
+            // optical centring, measured on the render: the line box carries more
+            // space below the digits than above, and a touch more on the left
+            modifier = Modifier.align(Alignment.Center).offset(x = 0.dp, y = (-1.5).dp),
         )
     }
 }

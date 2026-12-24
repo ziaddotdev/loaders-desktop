@@ -149,6 +149,7 @@ class UiStrings(
     val updatesHint: String,
     val updatesInstall: String,
     val updatesPrivacy: String,
+    val updatesWaitDownloads: String,
     val updateNotWritable: String,
 )
 
@@ -236,7 +237,8 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesFailed = "التحديث مشي وحش، التطبيق القديم زي ما هو",
     updatesHint = "الفحص قراءة بس من GitHub، من غير أي بيانات عنك.",
     updatesInstall = "تحديث",
-    updatesPrivacy = "التحديث بيتنزّل في مجلد مؤقت وبيتبدّل بعد ما التطبيق يقفل، ولو فشل حاجة القديم بيفضل شغال.",
+    updatesPrivacy = "التحديث بيتفك جنب مجلد التطبيق، وبعد ما التطبيق يقفل بيتعمل تبديل: القديم يتنحى والجديد ياخد مكانه، ولو الجديد مقلعتش القديم بيرجع. مفيش ملفات بتتكتب فوق نسخة شغالة.",
+    updatesWaitDownloads = "فيه تحميل شغال. استنى يخلص الأول، التحديث بيقفل التطبيق.",
     updateNotWritable = "مجلد التطبيق مش قابل للكتابة، فمش هقدر أستبدل الملفات. انقله لمكان تقدر تكتب فيه (زي مجلد المستخدم أو Downloads) وجرب تاني.",
 ) else UiStrings(
     navHome = "Home",
@@ -322,7 +324,8 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     updatesFailed = "The update failed, the current app is untouched",
     updatesHint = "The check is a plain read from GitHub, with nothing about you in it.",
     updatesInstall = "Update",
-    updatesPrivacy = "The update lands in a temp folder and is swapped in after the app closes. If anything fails, the current build keeps running.",
+    updatesPrivacy = "The update is unpacked next to the app folder. After the app closes the two are swapped by rename: the old folder steps aside and the new one takes its place. If the new build does not start, the old folder comes back. No file is ever copied over a running install.",
+    updatesWaitDownloads = "A download is running. Let it finish first, the update closes the app.",
     updateNotWritable = "The app folder is not writable, so the files cannot be replaced. Move the app folder somewhere writable (your user folder or Downloads) and try again.",
 )
 

@@ -11,7 +11,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.ZipInputStream
 
-const val APP_VERSION = "0.5.1"
+const val APP_VERSION = "0.6.0"
 const val REPO = "ziaddotdev/loaders-desktop-releases"
 
 data class ReleaseInfo(
@@ -104,15 +104,32 @@ object Releases {
     }
 }
 
-/**
- * In-app update: the running exe cannot replace itself on Windows, so the new
- * build is unpacked to a temp folder and a small .bat waits for this process to
- * exit, copies the files over and starts the app again. Nothing is touched
- * until the download and the unpack both succeeded.
- */
 class InstallNotWritable(val dir: File) : IOException("not writable: " + dir.absolutePath)
 
+/**
+ * In-app update, staged and swapped.
+ *
+ * The running exe cannot replace itself on Windows, and copying files over a live
+ * folder can be interrupted halfway into a mixed folder. So nothing is ever
+ * copied over the install:
+ *
+ *  1. the release zip is downloaded into %LOCALAPPDATA%\LOADERS\update and
+ *     unpacked into a sibling folder next to the install folder,
+ *     `<name>.new-<version>`. The sibling is on the same volume, so moving it is
+ *     a rename, not a copy;
+ *  2. the staged tree is checked before anything is touched: the exe, the jar,
+ *     the bundled runtime, and the version marker the build writes;
+ *  3. a .bat waits for this process, renames the live folder to
+ *     `<name>.old-<version>`, renames the new one into place, starts it, and only
+ *     deletes the old folder once the new build has stayed up. Every failure path
+ *     puts the old folder back.
+ *
+ * Whatever path the .bat takes, it writes it to update-result.txt so the next
+ * launch can say plainly whether it replaced or rolled back.
+ */
 object Updater {
+
+    private const val EXE = "LOADERS.exe"
 
     fun installDir(): File {
         val codeSource = Updater::class.java.protectionDomain?.codeSource?.location
@@ -132,7 +149,7 @@ object Updater {
         return text.ifBlank { null }
     }
 
-    /** Can this process actually write into the install folder? */
+    /** Can this process actually write into this folder? */
     fun canWrite(dir: File): Boolean = runCatching {
         dir.mkdirs()
         val probe = File(dir, ".loaders-write-test")
@@ -141,26 +158,73 @@ object Updater {
         true
     }.getOrDefault(false)
 
+    private fun workDir(): File = File(AppPaths.baseDir, "update").apply { mkdirs() }
+
+    /**
+     * Removes folders a previous update left behind. Only runs when the app is
+     * sitting in its real install folder, so a staged copy is never deleted
+     * before it has been moved into place.
+     */
+    fun cleanLeftovers() {
+        runCatching {
+            val install = installDir()
+            if (install.name.contains(".new-")) return
+            val parent = install.parentFile ?: return
+            val prefixes = listOf("${install.name}.new-", "${install.name}.old-")
+            parent.listFiles()?.forEach { sibling ->
+                if (sibling.isDirectory && prefixes.any { sibling.name.startsWith(it) }) {
+                    runCatching { sibling.deleteRecursively() }
+                }
+            }
+        }
+    }
+
     fun stageAndSwap(release: ReleaseInfo, onStage: (String) -> Unit): File {
         val zipUrl = release.zipUrl ?: throw IOException("this release has no zip attached")
-        val work = File(System.getProperty("java.io.tmpdir"), "loaders-update-${release.version}").apply {
-            deleteRecursively()
-            mkdirs()
-        }
-        val zip = File(work, "update.zip")
+        val install = installDir()
+        if (!canWrite(install)) throw InstallNotWritable(install)
+        val parent = install.parentFile ?: throw InstallNotWritable(install)
+        // The swap is two renames in the folder that holds the install folder, so
+        // that folder has to be writable too.
+        if (!canWrite(parent)) throw InstallNotWritable(parent)
+
+        val version = release.version
+        val staging = File(parent, "${install.name}.new-$version")
+        val old = File(parent, "${install.name}.old-$version")
+        staging.deleteRecursively()
+        old.deleteRecursively()
+
+        val work = workDir()
+        val zip = File(work, "update-$version.zip")
         onStage("download")
         download(zipUrl, zip)
         onStage("unpack")
-        val staging = File(work, "app").apply { mkdirs() }
+        staging.mkdirs()
         unzip(zip, staging)
+        runCatching { zip.delete() }
+
+        onStage("check")
+        checkStaged(staging, version)
+        File(staging, "VERSION").writeText(version)
+
         onStage("swap")
-        val install = installDir()
-        // Refuse before anything closes: a folder we cannot write to would leave the
-        // person with a closed app and no explanation.
-        if (!canWrite(install)) throw InstallNotWritable(install)
-        val bat = writeSwapScript(staging, install)
-        launchSwap(bat)
-        return bat
+        val script = writeSwapScript(staging, install, old, version)
+        launchSwap(script)
+        return script
+    }
+
+    /** Is the unpacked tree a complete app image of the version we asked for? */
+    private fun checkStaged(staging: File, version: String) {
+        if (!File(staging, EXE).isFile) throw IOException("the update has no $EXE")
+        if (!File(staging, "app/loaders.jar").isFile) throw IOException("the update has no app/loaders.jar")
+        if (!File(staging, "runtime/bin/javaw.exe").isFile) throw IOException("the update has no bundled runtime")
+        val marker = File(staging, "VERSION")
+        if (marker.isFile) {
+            val staged = marker.readText().trim().removePrefix("v")
+            if (staged != version.removePrefix("v")) {
+                throw IOException("the update says $staged, the release says $version")
+            }
+        }
     }
 
     private fun download(url: String, target: File) {
@@ -193,55 +257,148 @@ object Updater {
         }
     }
 
-    private fun writeSwapScript(staging: File, install: File): File {
-        val script = File(staging.parentFile, "apply-update.bat")
-        val result = resultFile().absolutePath
-        val pid = ProcessHandle.current().pid()
-        val text = """
-            @echo off
-            setlocal
-            set "SRC=$staging"
-            set "DST=$install"
-            set "RESULT=$result"
-            set "EXE=%DST%\LOADERS.exe"
-            set "PID=$pid"
-            rem wait for the instance that started this update, by pid
-            :waitpid
-            tasklist /FI "PID eq %PID%" 2>nul | find "%PID%" >nul
-            if not errorlevel 1 (
-              timeout /t 1 /nobreak >nul
-              goto waitpid
-            )
-            rem do not copy while another copy of the app is open
-            set /a tries=0
-            :others
-            tasklist /FI "IMAGENAME eq LOADERS.exe" 2>nul | find /I "LOADERS.exe" >nul
-            if errorlevel 1 goto copy
-            set /a tries+=1
-            if %tries% GEQ 20 (
-              >"%RESULT%" echo busy
-              exit /b 0
-            )
-            timeout /t 1 /nobreak >nul
-            goto others
-            :copy
-            xcopy "%SRC%\*" "%DST%\" /E /Y /I >nul
-            if errorlevel 1 (
-              >"%RESULT%" echo failed:%errorlevel%
-              goto relaunch
-            )
-            >"%RESULT%" echo ok
-            :relaunch
-            if exist "%EXE%" start "" "%EXE%"
-            exit /b 0
-        """.trimIndent().replace("\n", "\r\n")
+    /**
+     * The swap script. Kept outside the folders it moves: cmd holds the .bat open,
+     * and the staging folder becomes the install folder.
+     *
+     * Result codes: replaced, rolled-back, busy, failed:incomplete,
+     * failed:old-locked, failed:lost.
+     */
+    private fun writeSwapScript(staging: File, install: File, old: File, version: String): File {
+        val script = File(workDir(), "apply-update.bat")
+        val text = SWAP_SCRIPT
+            .replace("@NEW@", staging.absolutePath)
+            .replace("@DST@", install.absolutePath)
+            .replace("@OLD@", old.absolutePath)
+            .replace("@RESULT@", resultFile().absolutePath)
+            .replace("@PID@", ProcessHandle.current().pid().toString())
+            .replace("@VER@", version)
+            .replace("\n", "\r\n")
         script.writeText(text)
         return script
     }
 
     private fun launchSwap(script: File) {
-        ProcessBuilder("cmd", "/c", "start", "\"\"", "/min", script.absolutePath)
+        ProcessBuilder("cmd", "/c", "start", "", "/min", "\"${script.absolutePath}\"")
             .directory(script.parentFile)
             .start()
     }
+
+    private val SWAP_SCRIPT = """
+        @echo off
+        setlocal EnableExtensions
+        rem run from our own folder: never from a folder we are about to rename
+        cd /d "%~dp0"
+        set "NEW=@NEW@"
+        set "DST=@DST@"
+        set "OLD=@OLD@"
+        set "RESULT=@RESULT@"
+        set "PID=@PID@"
+        set "VER=@VER@"
+
+        rem 1. the app that started this update has to be gone first
+        :waitpid
+        tasklist /FI "PID eq %PID%" /NH /FO CSV 2>nul | findstr /C:",%PID%," >nul
+        if not errorlevel 1 (
+          ping -n 2 127.0.0.1 >nul
+          goto waitpid
+        )
+
+        rem 2. no other copy of the app may be running, or the folder will not move
+        set /a tries=0
+        :others
+        tasklist /FI "IMAGENAME eq LOADERS.exe" /NH /FO CSV 2>nul | findstr /I /C:"LOADERS.exe" >nul
+        if errorlevel 1 goto check
+        set /a tries+=1
+        if %tries% GEQ 20 goto busy
+        ping -n 2 127.0.0.1 >nul
+        goto others
+        :busy
+        >"%RESULT%" echo busy
+        exit /b 0
+
+        rem 3. the unpacked copy has to be a complete app image of the right version
+        :check
+        if not exist "%NEW%\LOADERS.exe" goto incomplete
+        if not exist "%NEW%\app\loaders.jar" goto incomplete
+        if not exist "%NEW%\runtime\bin\javaw.exe" goto incomplete
+        set "MARK="
+        if exist "%NEW%\VERSION" set /p MARK=<"%NEW%\VERSION"
+        if not "%MARK%"=="%VER%" goto incomplete
+        goto swap
+        :incomplete
+        >"%RESULT%" echo failed:incomplete
+        exit /b 0
+
+        rem 4. rename the live folder aside, then the new one into its place.
+        rem    Between these two renames both copies exist complete: nothing is lost.
+        :swap
+        if exist "%OLD%" rd /s /q "%OLD%" >nul 2>&1
+        set /a tries=0
+        :swapold
+        move "%DST%" "%OLD%" >nul 2>&1
+        if not exist "%DST%" goto swaplive
+        set /a tries+=1
+        if %tries% GEQ 10 goto oldlocked
+        ping -n 2 127.0.0.1 >nul
+        goto swapold
+        :oldlocked
+        >"%RESULT%" echo failed:old-locked
+        exit /b 0
+
+        :swaplive
+        set /a tries=0
+        :swaplive2
+        move "%NEW%" "%DST%" >nul 2>&1
+        if exist "%DST%\LOADERS.exe" goto launch
+        set /a tries+=1
+        if %tries% GEQ 10 goto restore
+        ping -n 2 127.0.0.1 >nul
+        goto swaplive2
+
+        rem the new folder would not move in: put the old one back and stop
+        :restore
+        move "%OLD%" "%DST%" >nul 2>&1
+        >"%RESULT%" echo rolled-back
+        if exist "%DST%\LOADERS.exe" start "" /D "%DST%" "%DST%\LOADERS.exe"
+        exit /b 0
+
+        rem 5. start the new build and keep it only if it stays up
+        :launch
+        >"%RESULT%" echo replaced
+        start "" /D "%DST%" "%DST%\LOADERS.exe"
+        set /a tries=0
+        :watch
+        ping -n 2 127.0.0.1 >nul
+        tasklist /FI "IMAGENAME eq LOADERS.exe" /NH /FO CSV 2>nul | findstr /I /C:"LOADERS.exe" >nul
+        if not errorlevel 1 goto settle
+        set /a tries+=1
+        if %tries% GEQ 15 goto rollback
+        goto watch
+
+        rem it came up: give it a few seconds to prove it stays up
+        :settle
+        set /a tries=0
+        :settle2
+        ping -n 3 127.0.0.1 >nul
+        tasklist /FI "IMAGENAME eq LOADERS.exe" /NH /FO CSV 2>nul | findstr /I /C:"LOADERS.exe" >nul
+        if errorlevel 1 goto rollback
+        set /a tries+=1
+        if %tries% LSS 3 goto settle2
+        rd /s /q "%OLD%" >nul 2>&1
+        exit /b 0
+
+        rem the new build did not stay up: throw it away and put the old one back
+        :rollback
+        rd /s /q "%DST%" >nul 2>&1
+        if exist "%DST%" move "%DST%" "%NEW%.bad" >nul 2>&1
+        move "%OLD%" "%DST%" >nul 2>&1
+        if not exist "%DST%\LOADERS.exe" goto lost
+        >"%RESULT%" echo rolled-back
+        start "" /D "%DST%" "%DST%\LOADERS.exe"
+        exit /b 0
+        :lost
+        >"%RESULT%" echo failed:lost
+        exit /b 0
+    """.trimIndent()
 }
