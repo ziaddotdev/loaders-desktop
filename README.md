@@ -1,0 +1,71 @@
+# LOADERS — Desktop
+
+The desktop side of LOADERS: a small Kotlin + Compose Desktop app that downloads
+videos with **yt-dlp** and **ffmpeg**. Dark UI, gold accent, Arabic and English.
+
+Same look and the same core features as the Android app, built to run on Windows
+with no Java installed.
+
+## What it does
+
+- Paste a video link, pick a quality, download.
+- Progress bar with speed and remaining time.
+- A list of active and finished downloads, with open-file and open-folder.
+- A download folder you choose once; the app remembers it.
+- Arabic / English toggle (Arabic is the default).
+- No tracking, no analytics, no telemetry.
+
+First launch fetches yt-dlp and ffmpeg from GitHub (about 120 MB) and says so on
+screen. They are kept in `%LOCALAPPDATA%\LOADERS\bin` on Windows and
+`~/.local/share/loaders/bin` elsewhere.
+
+## Run it on Windows
+
+Download `LOADERS-windows-x64.zip` from the latest
+[release](../../releases) (or from the artifacts of the latest Actions run),
+unzip it anywhere and double click `LOADERS.exe`. The Java runtime is inside the
+folder.
+
+## Build it yourself
+
+Needs JDK 21. The Windows package is built on Windows, in CI:
+
+```
+gradlew.bat createDistributable
+```
+
+The result is `build\compose\binaries\main\app\LOADERS\` — a self-contained
+folder with a bundled runtime and `LOADERS.exe`.
+
+On Linux/macOS the same task produces the local variant:
+
+```
+./gradlew createDistributable
+```
+
+### GitHub Actions
+
+`.github/workflows/windows.yml` builds the Windows zip on `windows-latest` and
+uploads it as the `LOADERS-windows-x64` artifact on every push to `main`. Push a
+tag (`git tag v0.1.0 && git push origin v0.1.0`) and the same zip is attached to
+that GitHub release.
+
+## Layout
+
+```
+src/main/kotlin/app/loaders/
+  Main.kt       window, entry point, headless --cli-download for testing
+  UI.kt         Compose UI (theme, header, input card, download rows, folder bar)
+  State.kt      app state, folder picker, open file/folder
+  Engine.kt     runs yt-dlp as a process and parses its progress
+  Toolchain.kt  finds or fetches yt-dlp and ffmpeg
+  Config.kt     paths and saved settings (plain properties file, local only)
+  Model.kt      download task and quality levels
+  Strings.kt    Arabic and English copy
+```
+
+## Notes
+
+- Downloads are plain files in the folder you pick. Nothing is uploaded.
+- Cancel stops the yt-dlp process; the `.part` file is left behind for a retry.
+- The app is closed source; keep the repo private if that is the intent.
