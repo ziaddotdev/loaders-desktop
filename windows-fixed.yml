@@ -1,0 +1,60 @@
+name: windows-build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    # Read once here so the publish step can test it: the secrets context is not available in a
+    # step `if:` expression, but the env context is.
+    env:
+      REL_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Build the Windows app image
+        shell: pwsh
+        run: .\gradlew.bat --no-daemon --stacktrace createDistributable
+
+      - name: Zip it
+        shell: pwsh
+        run: |
+          $app = "build\compose\binaries\main\app\LOADERS"
+          if (-not (Test-Path $app)) { throw "app image missing: $app" }
+          Copy-Item "packaging\README-WINDOWS.txt" "$app\README.txt" -Force
+          $zip = "LOADERS-windows-x64.zip"
+          Compress-Archive -Path "$app\*" -DestinationPath $zip -Force
+          "zip size: " + (Get-Item $zip).Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LOADERS-windows-x64
+          path: LOADERS-windows-x64.zip
+          if-no-files-found: error
+
+      - name: Publish the zip to the public releases repo
+        if: ${{ startsWith(github.ref, 'refs/tags/') && env.REL_TOKEN != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          $repo = "ziaddotdev/loaders-desktop-releases"
+          gh release view "$env:GITHUB_REF_NAME" --repo $repo 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "$env:GITHUB_REF_NAME" --repo $repo --title "LOADERS $env:GITHUB_REF_NAME" --generate-notes
+          }
+          gh release upload "$env:GITHUB_REF_NAME" LOADERS-windows-x64.zip --repo $repo --clobber
