@@ -37,14 +37,19 @@ data class Fmt(
  *  - Audio only: best audio stream, preferring m4a so the file can be remuxed
  *    instead of re-encoded.
  */
+/** What one probe returns: the streams, and the picture the site advertises. */
+data class ProbeResult(val formats: List<Fmt>, val thumbnail: String?)
+
 object Formats {
 
     private val NON_MEDIA = setOf("mhtml", "jpg", "jpeg", "webp", "png", "gif", "vtt", "srt", "ass", "lrc", "json", "txt")
     private val AUDIO_EXT = setOf("m4a", "mp3", "aac", "opus", "ogg", "oga", "flac", "wav", "weba", "mka")
     private val VIDEO_EXT = setOf("mp4", "m4v", "webm", "mkv", "mov", "3gp", "ts", "flv", "avi")
 
-    /** Runs -J and reads the format list. Returns an empty list when the link has none. */
-    fun probe(ytDlp: File, url: String): List<Fmt> {
+    fun probe(ytDlp: File, url: String): List<Fmt> = probeDetailed(ytDlp, url).formats
+
+    /** Runs -J and reads the format list and the thumbnail. */
+    fun probeDetailed(ytDlp: File, url: String): ProbeResult {
         val command = listOf(
             ytDlp.absolutePath,
             "-J",
@@ -59,10 +64,31 @@ object Formats {
         val finished = process.waitFor(90, TimeUnit.SECONDS)
         if (!finished) {
             runCatching { process.destroyForcibly() }
-            return emptyList()
+            return ProbeResult(emptyList(), null)
         }
-        if (process.exitValue() != 0) return emptyList()
-        return parse(output)
+        if (process.exitValue() != 0) return ProbeResult(emptyList(), null)
+        return ProbeResult(parse(output), thumbnail(output))
+    }
+
+    /** The largest picture the site offers, falling back to the single thumbnail field. */
+    fun thumbnail(json: String): String? {
+        val arrayStart = json.indexOf("\"thumbnails\"")
+        if (arrayStart >= 0) {
+            val open = json.indexOf('[', arrayStart)
+            val close = if (open >= 0) json.indexOf(']', open) else -1
+            if (open >= 0 && close > open) {
+                val body = json.substring(open, close)
+                val best = Regex("\\{[^{}]*\\}").findAll(body).mapNotNull { entry ->
+                    val text = entry.value
+                    val url = Regex("\"url\"\\s*:\\s*\"(https?://[^\"]+)\"").find(text)?.groupValues?.get(1)
+                        ?: return@mapNotNull null
+                    val width = Regex("\"width\"\\s*:\\s*([0-9]+)").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                    width to url
+                }.maxByOrNull { it.first }
+                if (best != null) return best.second
+            }
+        }
+        return string(json, "thumbnail")
     }
 
     /** Reads the "formats" array without a JSON dependency: flat objects, simple values. */

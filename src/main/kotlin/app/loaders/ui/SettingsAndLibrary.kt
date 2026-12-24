@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -333,7 +334,9 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
 fun SettingsRoot(state: AppState, s: UiStrings) {
     val page = state.settingsPage.value
     if (page == SettingsPage.ROOT) {
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Space.xl)) {
+        val rootState = androidx.compose.foundation.lazy.rememberLazyListState()
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = rootState, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 10.dp, bottom = Space.xl)) {
             item {
                 SectionHeader(s.settingsGeneral)
                 LoadersCard {
@@ -356,6 +359,11 @@ fun SettingsRoot(state: AppState, s: UiStrings) {
                     NavRow(Icons.Outlined.Email, s.navSupport, s.supportIntro) { state.destination.value = Destination.SUPPORT }
                 }
             }
+        }
+        app.loaders.ui.LoadersScrollbar(
+            adapter = androidx.compose.foundation.rememberScrollbarAdapter(rootState),
+            modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight(),
+        )
         }
         return
     }
@@ -595,8 +603,15 @@ fun LibraryScreen(state: AppState, s: UiStrings) {
         if (entries.isEmpty()) {
             EmptyState(s.libraryEmpty, s.libraryEmptyHint, Modifier.weight(1f))
         } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                items(entries, key = { it.id }) { entry -> LibraryRow(entry, state, s) }
+            val libraryState = androidx.compose.foundation.lazy.rememberLazyListState()
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(state = libraryState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    items(entries, key = { it.id }) { entry -> LibraryRow(entry, state, s) }
+                }
+                app.loaders.ui.LoadersScrollbar(
+                    adapter = androidx.compose.foundation.rememberScrollbarAdapter(libraryState),
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd).fillMaxHeight(),
+                )
             }
         }
     }

@@ -42,6 +42,14 @@ class AppState {
     /** What the previous update left behind: replaced, rolled-back, busy or failed:<why>. */
     val updateResult = mutableStateOf(app.loaders.updates.Updater.readResult())
     val probing = mutableStateOf(false)
+    /** Streams from the last -J probe, shown as the format list under the link field. */
+    val formats = mutableStateListOf<Fmt>()
+    val formatsFor = mutableStateOf("")
+    val formatsLoading = mutableStateOf(false)
+    /** "video" or "audio", the phone's mode toggle. */
+    val formatMode = mutableStateOf("video")
+    /** A specific stream the user picked instead of a preset. */
+    val manualFormat = mutableStateOf<Fmt?>(null)
     val playlist = mutableStateOf<PlaylistInfo?>(null)
     val selection = mutableStateListOf<Boolean>()
 
@@ -227,6 +235,39 @@ class AppState {
         }
     }
 
+    /** Reads the stream list for the current link so the picker can show real choices. */
+    fun analyseFormats(link: String = url.value.trim()) {
+        if (!looksLikeUrl(link) || formatsFor.value == link) return
+        if (!tools.ready()) return
+        formatsFor.value = link
+        formatsLoading.value = true
+        manualFormat.value = null
+        engine.probeFormats(link) { list ->
+            formatsLoading.value = false
+            if (formatsFor.value == link) {
+                formats.clear()
+                formats.addAll(list)
+            }
+        }
+    }
+
+    fun setFormatMode(mode: String) {
+        formatMode.value = mode
+        manualFormat.value = null
+        quality.value = if (mode == "audio") QualityLevels.byId("audio") else QualityLevels.byId("best")
+        Config.saveQuality(quality.value.id)
+    }
+
+    fun pickPreset(item: Quality) {
+        manualFormat.value = null
+        quality.value = item
+        Config.saveQuality(item.id)
+    }
+
+    fun pickFormat(item: Fmt) {
+        manualFormat.value = item
+    }
+
     fun toggleSelection(index: Int) {
         if (index in selection.indices) selection[index] = !selection[index]
     }
@@ -261,6 +302,7 @@ class AppState {
             quality = quality.value,
             outDir = downloadDir.value,
             subtitles = subtitles.value,
+            formatId = manualFormat.value?.takeIf { formatsFor.value == link }?.id,
         )
         if (presetTitle.isNotBlank()) task.title.value = presetTitle
         tasks.add(0, task)

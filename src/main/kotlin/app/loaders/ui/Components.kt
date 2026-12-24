@@ -231,10 +231,19 @@ fun EmptyState(title: String, subtitle: String? = null, modifier: Modifier = Mod
 }
 
 
-/** Video thumbnail written by yt-dlp next to the file. Silent when there is none. */
+/**
+ * Video thumbnail. [remote] is the image the probe reported, shown while the
+ * download is still running; the file yt-dlp writes next to the video is the
+ * fallback and the one that stays after a restart.
+ */
 @Composable
-fun Thumb(path: String?, modifier: Modifier = Modifier) {
-    val painter = remember(path) {
+fun Thumb(
+    path: String?,
+    modifier: Modifier = Modifier,
+    remote: androidx.compose.ui.graphics.ImageBitmap? = null,
+) {
+    val painter = remember(path, remote) {
+        if (remote != null) return@remember BitmapPainter(remote)
         if (path.isNullOrBlank()) null else runCatching {
             val file = File(path)
             if (!file.isFile) null else BitmapPainter(
@@ -304,6 +313,33 @@ fun DownloadsActivityBadge(count: Int, modifier: Modifier = Modifier, slot: Dp =
             // optical centring, measured on the render: the line box carries more
             // space below the digits than above, and a touch more on the left
             modifier = Modifier.align(Alignment.Center).offset(x = 0.dp, y = (-1.5).dp),
+        )
+    }
+}
+
+
+/**
+ * A thin scrollbar that matches the app: themed thumb, no track, hidden until the
+ * content actually scrolls, and drawn over the list so nothing shifts when it
+ * appears. Alignment is direction aware, so it sits on the left in Arabic.
+ */
+@Composable
+fun LoadersScrollbar(adapter: androidx.compose.foundation.v2.ScrollbarAdapter, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val style = androidx.compose.foundation.ScrollbarStyle(
+        minimalHeight = 28.dp,
+        thickness = 6.dp,
+        shape = RoundedCornerShape(3.dp),
+        hoverDurationMillis = 220,
+        unhoverColor = scheme.onSurfaceVariant.copy(alpha = 0.25f),
+        hoverColor = scheme.secondary.copy(alpha = 0.75f),
+    )
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.foundation.LocalScrollbarStyle provides style,
+    ) {
+        androidx.compose.foundation.VerticalScrollbar(
+            adapter = adapter,
+            modifier = modifier.width(8.dp).padding(vertical = 2.dp),
         )
     }
 }

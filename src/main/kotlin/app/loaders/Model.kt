@@ -72,6 +72,13 @@ object QualityLevels {
             listOf("-f", "ba[ext=m4a]/ba/b", "-x", "--audio-format", "m4a", "--audio-quality", "0"),
             true,
         ),
+        Quality(
+            "audiomp3",
+            "صوت فقط (MP3)",
+            "Audio only (MP3)",
+            listOf("-f", "ba/b", "-x", "--audio-format", "mp3", "--audio-quality", "0"),
+            true,
+        ),
     )
 
     fun byId(id: String): Quality = all.firstOrNull { it.id == id } ?: all.first()
@@ -96,6 +103,8 @@ class DownloadTask(
     val quality: Quality,
     val outDir: File,
     val subtitles: Boolean = true,
+    /** An exact stream id the user picked from the probed format list. */
+    val formatId: String? = null,
 ) {
     val status = mutableStateOf(TaskStatus.QUEUED)
     val progress = mutableStateOf(0f)
@@ -108,6 +117,9 @@ class DownloadTask(
     val subtitleNote = mutableStateOf("")
     /** The exact stream ids the probe resolved, e.g. "137+140". */
     val resolvedFormat = mutableStateOf("")
+    /** Picture the site advertised, shown while the download runs. */
+    val thumbUrl = mutableStateOf("")
+    val thumbImage = mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
     /** Current post-processing stage reported by yt-dlp: merge, convert, audio, ... */
     val phase = mutableStateOf("")
     val thumbPath = mutableStateOf("")

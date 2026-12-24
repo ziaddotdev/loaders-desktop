@@ -1,5 +1,7 @@
 package app.loaders
 
+import androidx.compose.ui.graphics.toComposeImageBitmap
+
 import java.io.File
 import java.util.ArrayDeque
 import java.util.concurrent.TimeUnit
@@ -126,6 +128,18 @@ class Engine(private val tools: Toolchain) {
         return null
     }
 
+    /** Reads the stream list for the picker. No download, no side effects. */
+    fun probeFormats(url: String, onResult: (List<Fmt>) -> Unit) {
+        thread(isDaemon = true, name = "loaders-formats") {
+            val ytDlp = tools.ytDlp()
+            if (ytDlp == null) {
+                onResult(emptyList())
+                return@thread
+            }
+            onResult(runCatching { Formats.probe(ytDlp, url) }.getOrDefault(emptyList()))
+        }
+    }
+
     private fun run(task: DownloadTask) {
         val ytDlp = tools.ytDlp()
         if (ytDlp == null) {
@@ -167,8 +181,12 @@ class Engine(private val tools: Toolchain) {
         // Probe first, then run the exact stream ids the phone would run. When the
         // probe comes back empty (a direct media URL, an unsupported site) the
         // quality's own expression stays as the fallback.
-        val selector = runCatching { Formats.selector(Formats.probe(ytDlp, task.url), task.quality.id) }
-            .getOrNull()
+        val probed = runCatching { Formats.probeDetailed(ytDlp, task.url) }.getOrNull()
+        val selector = task.formatId ?: probed?.let { Formats.selector(it.formats, task.quality.id) }
+        probed?.thumbnail?.let { picture ->
+            task.thumbUrl.value = picture
+            loadRemoteThumb(task, picture)
+        }
         if (!selector.isNullOrBlank()) {
             task.resolvedFormat.value = selector
             command += listOf("-f", selector)
@@ -267,6 +285,30 @@ class Engine(private val tools: Toolchain) {
     }
 
     /** yt-dlp writes the thumbnail next to the video with the same base name. */
+    /**
+     * Fetches the advertised picture in the background so the row has a real
+     * image while the file is still downloading. Never blocks the download, and
+     * a failure just leaves the placeholder.
+     */
+    private fun loadRemoteThumb(task: DownloadTask, url: String) {
+        thread(isDaemon = true, name = "loaders-thumb-${task.id}") {
+            runCatching {
+                val client = java.net.http.HttpClient.newBuilder()
+                    .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+                    .build()
+                val request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
+                    .header("User-Agent", "LOADERS-desktop")
+                    .GET()
+                    .build()
+                val response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
+                if (response.statusCode() in 200..299) {
+                    val image = org.jetbrains.skia.Image.makeFromEncoded(response.body())
+                    if (!task.cancelled) task.thumbImage.value = image.toComposeImageBitmap()
+                }
+            }
+        }
+    }
+
     private fun findThumbnail(video: File?): String {
         if (video == null) return ""
         val base = video.nameWithoutExtension
