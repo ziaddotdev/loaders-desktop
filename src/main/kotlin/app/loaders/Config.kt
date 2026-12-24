@@ -65,6 +65,13 @@ object Config {
         save()
     }
 
+    fun subtitles(): Boolean = props.getProperty("subtitles", "true").toBoolean()
+
+    fun saveSubtitles(value: Boolean) {
+        props.setProperty("subtitles", value.toString())
+        save()
+    }
+
     fun qualityId(): String = props.getProperty("quality", "best")
 
     fun saveQuality(id: String) {

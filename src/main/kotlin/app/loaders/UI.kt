@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -97,7 +100,12 @@ fun LoadersApp(state: AppState) {
             ToolsBanner(state, s)
         }
         Spacer(Modifier.height(18.dp))
-        DownloadList(state, s, Modifier.weight(1f))
+        val playlist = state.playlist.value
+        if (playlist != null) {
+            PlaylistPanel(state, s, playlist, Modifier.weight(1f))
+        } else {
+            DownloadList(state, s, Modifier.weight(1f))
+        }
         Spacer(Modifier.height(12.dp))
         FolderBar(state, s)
     }
@@ -171,6 +179,24 @@ private fun InputCard(state: AppState, s: Strings) {
                     modifier = Modifier.height(52.dp),
                 ) {
                     Text(s.download, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = state.subtitles.value,
+                    onCheckedChange = { state.setSubtitles(it) },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = Gold,
+                        uncheckedColor = Line,
+                        checkmarkColor = Ink,
+                    ),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(s.subtitlesLabel, color = TextDim, fontSize = 12.sp)
+                if (state.probing.value) {
+                    Spacer(Modifier.width(16.dp))
+                    Text(s.probing, color = Gold, fontSize = 12.sp)
                 }
             }
             val notice = state.notice.value
@@ -265,7 +291,8 @@ private fun DownloadList(state: AppState, s: Strings, modifier: Modifier = Modif
     val active = state.tasks.filter {
         it.status.value == TaskStatus.QUEUED ||
             it.status.value == TaskStatus.DOWNLOADING ||
-            it.status.value == TaskStatus.MERGING
+            it.status.value == TaskStatus.MERGING ||
+            it.status.value == TaskStatus.SUBTITLES
     }
     val finished = state.tasks.filter {
         it.status.value == TaskStatus.DONE ||
@@ -292,6 +319,87 @@ private fun DownloadList(state: AppState, s: Strings, modifier: Modifier = Modif
             items(finished, key = { it.id }) { task -> FinishedRow(task, state, s) }
         }
     }
+}
+
+@Composable
+private fun PlaylistPanel(state: AppState, s: Strings, info: PlaylistInfo, modifier: Modifier = Modifier) {
+    Surface(
+        color = Card,
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(16.dp)),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(s.playlistTitle, color = Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(8.dp))
+                Text("${info.items.size} ${s.itemsSuffix}", color = TextDim, fontSize = 12.sp)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { state.setAllSelected(true) }) {
+                    Text(s.selectAll, color = Gold, fontSize = 12.sp)
+                }
+                TextButton(onClick = { state.setAllSelected(false) }) {
+                    Text(s.clearAll, color = TextDim, fontSize = 12.sp)
+                }
+            }
+            Text(s.playlistHint, color = TextDim, fontSize = 11.sp)
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                itemsIndexed(info.items) { index, item ->
+                    val checked = state.selection.getOrNull(index) == true
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { state.toggleSelection(index) },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = Gold,
+                                uncheckedColor = Line,
+                                checkmarkColor = Ink,
+                            ),
+                        )
+                        Text(
+                            item.title,
+                            color = if (checked) TextMain else TextDim,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (item.duration.isNotBlank() && item.duration != "NA") {
+                            Spacer(Modifier.width(10.dp))
+                            Text(ltr(formatDuration(item.duration)), color = TextDim, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { state.closePlaylist() }) {
+                    Text(s.close, color = TextDim, fontSize = 13.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { state.confirmPlaylist() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text(s.downloadSelected, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+private fun formatDuration(raw: String): String {
+    val total = raw.toDoubleOrNull()?.toLong() ?: return raw
+    val hours = total / 3600
+    val minutes = (total % 3600) / 60
+    val seconds = total % 60
+    return if (hours > 0) String.format("%d:%02d:%02d", hours, minutes, seconds)
+    else String.format("%d:%02d", minutes, seconds)
 }
 
 @Composable
@@ -396,6 +504,14 @@ private fun FinishedRow(task: DownloadTask, state: AppState, s: Strings) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (task.status.value == TaskStatus.DONE && task.subtitleNote.value.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (task.subtitleNote.value == "subs") s.subsDone else s.subsNone,
+                    color = TextDim,
+                    fontSize = 10.sp,
+                )
+            }
             val error = task.error.value
             if (error != null && task.status.value == TaskStatus.FAILED) {
                 Spacer(Modifier.height(4.dp))
@@ -475,6 +591,7 @@ private fun statusLabel(status: TaskStatus, s: Strings): String = when (status) 
     TaskStatus.QUEUED -> s.statusQueued
     TaskStatus.DOWNLOADING -> s.statusDownloading
     TaskStatus.MERGING -> s.statusMerging
+    TaskStatus.SUBTITLES -> s.statusSubtitles
     TaskStatus.DONE -> s.statusFinished
     TaskStatus.FAILED -> s.statusFailed
     TaskStatus.CANCELLED -> s.statusCancelled

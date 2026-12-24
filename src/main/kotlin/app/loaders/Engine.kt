@@ -1,6 +1,7 @@
 package app.loaders
 
 import java.io.File
+import java.util.ArrayDeque
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -10,22 +11,116 @@ import kotlin.concurrent.thread
  */
 class Engine(private val tools: Toolchain) {
 
-    fun start(task: DownloadTask) {
-        task.error.value = null
-        task.progress.value = 0f
-        task.speed.value = ""
-        task.eta.value = ""
-        task.status.value = TaskStatus.DOWNLOADING
-        thread(isDaemon = true, name = "loaders-dl-${task.id}") { run(task) }
+    private val queue = ArrayDeque<DownloadTask>()
+    private val lock = Any()
+    private var running = 0
+    private val maxParallel = 2
+
+    /** Queues a download. At most two run at a time so the network stays usable. */
+    fun enqueue(task: DownloadTask) {
+        synchronized(lock) {
+            task.cancelled = false
+            task.error.value = null
+            task.subtitleNote.value = ""
+            task.status.value = TaskStatus.QUEUED
+            queue.addLast(task)
+            pump()
+        }
+    }
+
+    private fun pump() {
+        synchronized(lock) {
+            while (running < maxParallel && queue.isNotEmpty()) {
+                val next = queue.removeFirst()
+                if (next.cancelled) continue
+                running++
+                thread(isDaemon = true, name = "loaders-dl-${next.id}") {
+                    try {
+                        run(next)
+                    } finally {
+                        synchronized(lock) {
+                            running--
+                            pump()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fun cancel(task: DownloadTask) {
+        task.cancelled = true
+        synchronized(lock) { queue.remove(task) }
         val process = task.process
         if (process != null) {
             runCatching { process.toHandle().descendants().forEach { it.destroy() } }
             runCatching { process.destroy() }
         }
         task.status.value = TaskStatus.CANCELLED
+    }
+
+    /**
+     * Reads the entries of a link without downloading anything. One entry means a
+     * single video; more than one means a playlist the user can pick from.
+     */
+    fun probe(url: String, onResult: (Result<List<PlaylistItem>>) -> Unit) {
+        thread(isDaemon = true, name = "loaders-probe") {
+            val ytDlp = tools.ytDlp()
+            if (ytDlp == null) {
+                onResult(Result.failure(IllegalStateException("yt-dlp is missing")))
+                return@thread
+            }
+            val separator = '\u001f'
+            val command = listOf(
+                ytDlp.absolutePath,
+                "--flat-playlist",
+                "--no-warnings",
+                "--no-color",
+                "--encoding", "utf-8",
+                "--print", "%(id)s\u001f%(url)s\u001f%(title)s\u001f%(duration)s",
+                url,
+            )
+            val result = runCatching {
+                val process = ProcessBuilder(command).redirectErrorStream(true).start()
+                val items = mutableListOf<PlaylistItem>()
+                process.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                    var index = 0
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (!line.contains(separator)) continue
+                        val fields = line.split(separator)
+                        if (fields.size < 4) continue
+                        val id = fields[0].trim()
+                        val rawUrl = fields[1].trim()
+                        val title = fields[2].trim().ifBlank { id }
+                        val duration = fields[3].trim()
+                        val link = resolveEntryUrl(url, id, rawUrl) ?: continue
+                        items += PlaylistItem(id, title, duration, link, index++)
+                    }
+                }
+                process.waitFor()
+                items
+            }
+            result.fold(
+                onSuccess = { items ->
+                    if (items.isEmpty()) {
+                        onResult(Result.failure(IllegalStateException("no video found behind that link")))
+                    } else {
+                        onResult(Result.success(items))
+                    }
+                },
+                onFailure = { onResult(Result.failure(it)) },
+            )
+        }
+    }
+
+    private fun resolveEntryUrl(sourceUrl: String, id: String, entryUrl: String): String? {
+        if (entryUrl.startsWith("http://") || entryUrl.startsWith("https://")) return entryUrl
+        val host = runCatching { java.net.URI(sourceUrl).host ?: "" }.getOrDefault("")
+        val looksLikeYoutube = host.contains("youtube.com") || host.contains("youtu.be")
+        if (looksLikeYoutube && id.isNotBlank()) return "https://www.youtube.com/watch?v=$id"
+        if (entryUrl.isNotBlank() && !entryUrl.contains(" ")) return entryUrl
+        return null
     }
 
     private fun run(task: DownloadTask) {
@@ -35,6 +130,8 @@ class Engine(private val tools: Toolchain) {
             return
         }
         val ffmpeg = tools.ffmpeg()
+        task.status.value = TaskStatus.DOWNLOADING
+
         val command = mutableListOf<String>()
         command += ytDlp.absolutePath
         command += listOf(
@@ -63,8 +160,7 @@ class Engine(private val tools: Toolchain) {
         command += task.url
 
         try {
-            val builder = ProcessBuilder(command)
-                .redirectErrorStream(true)
+            val builder = ProcessBuilder(command).redirectErrorStream(true)
             builder.environment()["PYTHONIOENCODING"] = "utf-8"
             val process = builder.start()
             task.process = process
@@ -75,22 +171,77 @@ class Engine(private val tools: Toolchain) {
                     handleLine(line, task)
                 }
             }
-            val code = process.waitFor(30, TimeUnit.SECONDS).let { if (it) process.exitValue() else -1 }
-            if (task.status.value == TaskStatus.CANCELLED) return
-            if (code == 0) {
-                task.progress.value = 1f
-                task.speed.value = ""
-                task.eta.value = ""
-                task.status.value = TaskStatus.DONE
-            } else {
-                fail(task, task.error.value ?: "yt-dlp exited with code $code")
+            val finished = process.waitFor(30, TimeUnit.SECONDS)
+            val code = if (finished) process.exitValue() else -1
+            if (task.cancelled) {
+                task.status.value = TaskStatus.CANCELLED
+                return
             }
+            if (code != 0) {
+                fail(task, task.error.value ?: "yt-dlp exited with code $code")
+                return
+            }
+            task.progress.value = 1f
+            task.speed.value = ""
+            task.eta.value = ""
+            if (task.subtitles) {
+                fetchSubtitles(ytDlp, ffmpeg, task)
+            }
+            if (task.cancelled) {
+                task.status.value = TaskStatus.CANCELLED
+                return
+            }
+            task.status.value = TaskStatus.DONE
         } catch (t: Throwable) {
-            if (task.status.value == TaskStatus.CANCELLED) return
+            if (task.cancelled) {
+                task.status.value = TaskStatus.CANCELLED
+                return
+            }
             fail(task, t.message ?: t.javaClass.simpleName)
         } finally {
             task.process = null
         }
+    }
+
+    /**
+     * Second pass, on purpose: a missing or failing subtitle never touches the
+     * video that already downloaded. Its exit code is ignored.
+     */
+    private fun fetchSubtitles(ytDlp: File, ffmpeg: File?, task: DownloadTask) {
+        task.status.value = TaskStatus.SUBTITLES
+        val command = mutableListOf<String>()
+        command += ytDlp.absolutePath
+        command += listOf(
+            "--no-playlist",
+            "--no-warnings",
+            "--no-color",
+            "--skip-download",
+            "--write-subs",
+            "--write-auto-subs",
+            "--sub-langs", "ar.*,ar,en.*,en",
+            "--convert-subs", "srt",
+            "-P", task.outDir.absolutePath,
+            "-o", "%(title).150B [%(id)s].%(ext)s",
+        )
+        if (ffmpeg != null) {
+            command += "--ffmpeg-location"
+            command += ffmpeg.absolutePath
+        }
+        if (AppPaths.isWindows) command += "--windows-filenames"
+        command += task.url
+        val found = runCatching {
+            val process = ProcessBuilder(command).redirectErrorStream(true).start()
+            var sawSubtitle = false
+            process.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (line.contains("Writing video subtitles to:")) sawSubtitle = true
+                }
+            }
+            process.waitFor(180, TimeUnit.SECONDS)
+            sawSubtitle
+        }.getOrDefault(false)
+        task.subtitleNote.value = if (found) "subs" else "nosubs"
     }
 
     private fun fail(task: DownloadTask, message: String) {
@@ -114,8 +265,6 @@ class Engine(private val tools: Toolchain) {
                     val status = fields[1]
                     val downloaded = fields[2].toDoubleOrNull() ?: 0.0
                     val total = fields[3].toDoubleOrNull() ?: fields[4].toDoubleOrNull() ?: 0.0
-                    val speed = fields[5]
-                    val eta = fields[6]
                     val percent = fields[7].trim().removeSuffix("%").trim().toFloatOrNull()
 
                     if (total > 0.0) {
@@ -124,11 +273,9 @@ class Engine(private val tools: Toolchain) {
                     } else if (percent != null) {
                         task.progress.value = (percent / 100f).coerceIn(0f, 1f)
                     }
-                    task.speed.value = formatSpeed(speed)
-                    task.eta.value = formatEta(eta)
-                    if (status == "finished" && total <= 0.0) {
-                        task.progress.value = 1f
-                    }
+                    task.speed.value = formatSpeed(fields[5])
+                    task.eta.value = formatEta(fields[6])
+                    if (status == "finished" && total <= 0.0) task.progress.value = 1f
                 }
             }
             line.contains("[Merger]") || line.startsWith("[ExtractAudio]") -> {

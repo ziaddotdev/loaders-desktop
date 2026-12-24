@@ -3,7 +3,7 @@ package app.loaders
 import androidx.compose.runtime.mutableStateOf
 import java.io.File
 
-enum class TaskStatus { QUEUED, DOWNLOADING, MERGING, DONE, FAILED, CANCELLED }
+enum class TaskStatus { QUEUED, DOWNLOADING, MERGING, SUBTITLES, DONE, FAILED, CANCELLED }
 
 class Quality(
     val id: String,
@@ -31,11 +31,25 @@ object QualityLevels {
     fun byId(id: String): Quality = all.firstOrNull { it.id == id } ?: all.first()
 }
 
+class PlaylistItem(
+    val id: String,
+    val title: String,
+    val duration: String,
+    val url: String,
+    val index: Int,
+)
+
+class PlaylistInfo(
+    val sourceUrl: String,
+    val items: List<PlaylistItem>,
+)
+
 class DownloadTask(
     val id: Int,
     val url: String,
     val quality: Quality,
     val outDir: File,
+    val subtitles: Boolean = true,
 ) {
     val status = mutableStateOf(TaskStatus.QUEUED)
     val progress = mutableStateOf(0f)
@@ -45,9 +59,13 @@ class DownloadTask(
     val title = mutableStateOf("")
     val outputFile = mutableStateOf<File?>(null)
     val error = mutableStateOf<String?>(null)
+    val subtitleNote = mutableStateOf("")
 
     @Volatile
     var process: Process? = null
+
+    @Volatile
+    var cancelled: Boolean = false
 
     val displayName: String get() = title.value.ifBlank { url }
 }

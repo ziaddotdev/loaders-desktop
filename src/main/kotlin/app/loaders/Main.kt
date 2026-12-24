@@ -18,6 +18,10 @@ fun main(args: Array<String>) {
         cliDownload(args)
         return
     }
+    if (args.isNotEmpty() && args[0] == "--cli-probe") {
+        cliProbe(args)
+        return
+    }
 
     application {
         val state = AppState()
@@ -59,14 +63,15 @@ private fun cliDownload(args: Array<String>) {
     println("tools: yt-dlp=${tools.ytDlp()} ffmpeg=${tools.ffmpeg()}")
     tools.ensure { stage, fraction -> println("stage=$stage ${(fraction * 100).toInt()}%") }
 
-    val task = DownloadTask(1, url, quality, outDir)
+    val task = DownloadTask(1, url, quality, outDir, subtitles = args.getOrNull(4) != "nosubs")
     val engine = Engine(tools)
-    engine.start(task)
+    engine.enqueue(task)
     var lastPercent = -1
     runBlocking {
         while (task.status.value == TaskStatus.QUEUED ||
             task.status.value == TaskStatus.DOWNLOADING ||
-            task.status.value == TaskStatus.MERGING
+            task.status.value == TaskStatus.MERGING ||
+            task.status.value == TaskStatus.SUBTITLES
         ) {
             val percent = (task.progress.value * 100).toInt()
             if (percent != lastPercent) {
@@ -80,4 +85,19 @@ private fun cliDownload(args: Array<String>) {
     println("file=${task.outputFile.value}")
     println("error=${task.error.value}")
     kotlin.system.exitProcess(if (task.status.value == TaskStatus.DONE) 0 else 1)
+}
+
+private fun cliProbe(args: Array<String>) {
+    val url = args.getOrNull(1) ?: run { println("usage: --cli-probe <url>"); return }
+    val tools = Toolchain(AppPaths.binDir)
+    val engine = Engine(tools)
+    val latch = java.util.concurrent.CountDownLatch(1)
+    engine.probe(url) { result ->
+        result.onSuccess { items ->
+            println("items=" + items.size)
+            items.take(6).forEach { println("  " + it.index + ": " + it.id + " | " + it.title + " | " + it.duration + " | " + it.url) }
+        }.onFailure { println("probe failed: " + it.message) }
+        latch.countDown()
+    }
+    latch.await(90, java.util.concurrent.TimeUnit.SECONDS)
 }
