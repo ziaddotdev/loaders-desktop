@@ -1,5 +1,6 @@
 package app.loaders.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,13 +25,19 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import java.io.File
 
 /** Spacing scale from the Android design system. */
 object Space {
@@ -201,6 +209,35 @@ fun EmptyState(title: String, subtitle: String? = null, modifier: Modifier = Mod
         if (subtitle != null) {
             Spacer(Modifier.height(Space.xxs))
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
+        }
+    }
+}
+
+
+/** Video thumbnail written by yt-dlp next to the file. Silent when there is none. */
+@Composable
+fun Thumb(path: String?, modifier: Modifier = Modifier) {
+    val painter = remember(path) {
+        if (path.isNullOrBlank()) null else runCatching {
+            val file = File(path)
+            if (!file.isFile) null else BitmapPainter(
+                org.jetbrains.skia.Image.makeFromEncoded(file.readBytes()).toComposeImageBitmap(),
+            )
+        }.getOrNull()
+    }
+    Box(
+        modifier = modifier.background(
+            MaterialTheme.colorScheme.surfaceContainerHighest,
+            RoundedCornerShape(8.dp),
+        ),
+    ) {
+        if (painter != null) {
+            Image(
+                painter = painter,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+            )
         }
     }
 }

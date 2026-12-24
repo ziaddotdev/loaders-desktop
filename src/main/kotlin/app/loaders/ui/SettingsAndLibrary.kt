@@ -618,12 +618,18 @@ private fun LibraryRow(entry: LibraryEntry, state: AppState, s: UiStrings) {
     val exists = entry.file.exists()
     LoadersCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (entry.kind == "audio") Icons.Outlined.PlayArrow else Icons.Outlined.VideoLibrary,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+            if (entry.thumbPath.isNotBlank()) {
+                Thumb(entry.thumbPath, Modifier.width(88.dp).height(50.dp))
+            } else {
+                Box(Modifier.width(88.dp).height(50.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (entry.kind == "audio") Icons.Outlined.PlayArrow else Icons.Outlined.VideoLibrary,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
             Spacer(Modifier.width(Space.md))
             Column(Modifier.weight(1f)) {
                 Text(

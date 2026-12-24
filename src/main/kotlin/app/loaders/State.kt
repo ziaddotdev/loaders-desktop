@@ -70,6 +70,7 @@ class AppState {
             url = task.url,
             status = if (task.status.value == TaskStatus.DONE) "done" else "failed",
             error = task.error.value ?: "",
+            thumbPath = task.thumbPath.value,
         )
         library.add(entry)
         libraryEntries.clear()
@@ -205,7 +206,9 @@ class AppState {
             probing.value = false
             result.onSuccess { items ->
                 if (items.size == 1) {
-                    enqueue(items.first().url, items.first().title)
+                    // Download the original link, not the resolved media URL: that keeps
+                    // the page's title, formats and thumbnail.
+                    enqueue(link, items.first().title)
                     url.value = ""
                 } else {
                     playlist.value = PlaylistInfo(link, items)

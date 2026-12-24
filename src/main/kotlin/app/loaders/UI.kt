@@ -56,6 +56,7 @@ import app.loaders.ui.Ink
 import app.loaders.ui.Line
 import app.loaders.ui.TextDim
 import app.loaders.ui.TextMain
+import app.loaders.ui.Thumb
 import java.io.File
 
 @Composable
@@ -407,16 +408,18 @@ private fun ActiveRow(task: DownloadTask, state: AppState, s: Strings) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(
                     task.displayName,
                     color = TextMain,
                     fontSize = 13.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(10.dp))
-                Text(statusLabel(task.status.value, s), color = Gold, fontSize = 11.sp)
+                Text(phaseText(task, s) ?: statusLabel(task.status.value, s), color = Gold, fontSize = 11.sp)
             }
             Spacer(Modifier.height(10.dp))
             GoldBar(task.progress.value)
@@ -450,11 +453,13 @@ private fun FinishedRow(task: DownloadTask, state: AppState, s: Strings) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(
                     task.displayName,
                     color = TextMain,
                     fontSize = 13.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -559,6 +564,17 @@ private fun GoldBar(progress: Float) {
 }
 
 private fun ltr(value: String): String = "\u2066" + value + "\u2069"
+
+private fun phaseText(task: DownloadTask, s: Strings): String? = when (task.phase.value) {
+    "merge" -> s.phaseMerge
+    "convert" -> s.phaseConvert
+    "audio" -> s.phaseAudio
+    "metadata" -> s.phaseMetadata
+    "thumbnail" -> s.phaseThumbnail
+    "finalize" -> s.phaseFinalize
+    "subtitles" -> s.statusSubtitles
+    else -> null
+}
 
 private fun statusLabel(status: TaskStatus, s: Strings): String = when (status) {
     TaskStatus.QUEUED -> s.statusQueued

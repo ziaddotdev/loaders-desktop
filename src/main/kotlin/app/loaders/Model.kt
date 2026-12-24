@@ -60,6 +60,9 @@ class DownloadTask(
     val outputFile = mutableStateOf<File?>(null)
     val error = mutableStateOf<String?>(null)
     val subtitleNote = mutableStateOf("")
+    /** Current post-processing stage reported by yt-dlp: merge, convert, audio, ... */
+    val phase = mutableStateOf("")
+    val thumbPath = mutableStateOf("")
 
     @Volatile
     var process: Process? = null

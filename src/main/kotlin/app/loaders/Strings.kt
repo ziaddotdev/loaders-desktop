@@ -48,6 +48,12 @@ class Strings(
     val subsDone: String,
     val subsNone: String,
     val itemsSuffix: String,
+    val phaseMerge: String,
+    val phaseConvert: String,
+    val phaseAudio: String,
+    val phaseMetadata: String,
+    val phaseThumbnail: String,
+    val phaseFinalize: String,
 )
 
 fun strings(lang: Lang): Strings = when (lang) {
@@ -97,6 +103,12 @@ fun strings(lang: Lang): Strings = when (lang) {
         subsDone = "مع الترجمة",
         subsNone = "من غير ترجمة",
         itemsSuffix = "فيديو",
+        phaseMerge = "بيدمج الصوت مع الصورة",
+        phaseConvert = "بيحوّل الصيغة",
+        phaseAudio = "بيحوّل لصوت",
+        phaseMetadata = "بيضيف البيانات",
+        phaseThumbnail = "بيحفظ صورة الفيديو",
+        phaseFinalize = "بيلخّص الملف",
     )
     Lang.EN -> Strings(
         tagline = "Download videos to your computer",
@@ -144,5 +156,11 @@ fun strings(lang: Lang): Strings = when (lang) {
         subsDone = "with subtitles",
         subsNone = "no subtitles",
         itemsSuffix = "videos",
+        phaseMerge = "Merging audio and video",
+        phaseConvert = "Converting the format",
+        phaseAudio = "Extracting the audio",
+        phaseMetadata = "Writing metadata",
+        phaseThumbnail = "Saving the thumbnail",
+        phaseFinalize = "Finishing the file",
     )
 }

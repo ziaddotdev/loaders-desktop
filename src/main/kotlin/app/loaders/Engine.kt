@@ -149,6 +149,8 @@ class Engine(private val tools: Toolchain) {
             "--progress-template",
             "LOADERS|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|" +
                 "%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress._percent_str)s",
+            "--write-thumbnail",
+            "--convert-thumbnails", "jpg",
             "--print", "before_dl:LOADERS_TITLE|%(title)s",
             "--print", "after_move:LOADERS_FILE|%(filepath)s",
             "-P", task.outDir.absolutePath,
@@ -187,7 +189,9 @@ class Engine(private val tools: Toolchain) {
             task.progress.value = 1f
             task.speed.value = ""
             task.eta.value = ""
+            task.thumbPath.value = findThumbnail(task.outputFile.value)
             if (task.subtitles) {
+                task.phase.value = "subtitles"
                 fetchSubtitles(ytDlp, ffmpeg, task)
             }
             if (task.cancelled) {
@@ -248,6 +252,19 @@ class Engine(private val tools: Toolchain) {
         task.subtitleNote.value = if (found) "subs" else "nosubs"
     }
 
+    /** yt-dlp writes the thumbnail next to the video with the same base name. */
+    private fun findThumbnail(video: File?): String {
+        if (video == null) return ""
+        val base = video.nameWithoutExtension
+        val dir = video.parentFile ?: return ""
+        val candidates = listOf("jpg", "jpeg", "png", "webp")
+        for (ext in candidates) {
+            val candidate = File(dir, "$base.$ext")
+            if (candidate.isFile) return candidate.absolutePath
+        }
+        return ""
+    }
+
     private fun fail(task: DownloadTask, message: String) {
         task.error.value = message
         task.status.value = TaskStatus.FAILED
@@ -283,8 +300,28 @@ class Engine(private val tools: Toolchain) {
                     if (status == "finished" && total <= 0.0) task.progress.value = 1f
                 }
             }
-            line.contains("[Merger]") || line.startsWith("[ExtractAudio]") -> {
+            line.contains("[Merger]") -> {
                 task.status.value = TaskStatus.MERGING
+                task.phase.value = "merge"
+            }
+            line.startsWith("[ExtractAudio]") -> {
+                task.status.value = TaskStatus.MERGING
+                task.phase.value = "audio"
+            }
+            line.startsWith("[VideoConvertor]") || line.startsWith("[VideoRemuxer]") -> {
+                task.status.value = TaskStatus.MERGING
+                task.phase.value = "convert"
+            }
+            line.startsWith("[Metadata]") -> {
+                task.status.value = TaskStatus.MERGING
+                task.phase.value = "metadata"
+            }
+            line.startsWith("[EmbedThumbnail]") || line.startsWith("[ThumbnailsConvertor]") -> {
+                task.phase.value = "thumbnail"
+            }
+            line.startsWith("[FixupM3u8]") || line.startsWith("[MoveFiles]") -> {
+                task.status.value = TaskStatus.MERGING
+                task.phase.value = "finalize"
             }
             line.startsWith("ERROR:") -> {
                 task.error.value = line.removePrefix("ERROR:").trim()

@@ -16,6 +16,7 @@ class LibraryEntry(
     val url: String,
     val status: String,
     val error: String,
+    val thumbPath: String = "",
 ) {
     val file: File get() = File(path)
 
@@ -81,6 +82,7 @@ class LibraryStore(private val file: File = File(AppPaths.baseDir, "library.tsv"
                         url = unescape(parts[7]),
                         status = parts[8],
                         error = unescape(parts[9]),
+                        thumbPath = if (parts.size > 10) unescape(parts[10]) else "",
                     ),
                 )
             }
@@ -102,6 +104,7 @@ class LibraryStore(private val file: File = File(AppPaths.baseDir, "library.tsv"
                     escape(entry.url),
                     entry.status,
                     escape(entry.error),
+                    escape(entry.thumbPath),
                 ).joinToString("\t")
             }
             file.writeText(text)
