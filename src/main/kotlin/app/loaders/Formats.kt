@@ -38,7 +38,7 @@ data class Fmt(
  *    instead of re-encoded.
  */
 /** What one probe returns: the streams, and the picture the site advertises. */
-data class ProbeResult(val formats: List<Fmt>, val thumbnail: String?)
+data class ProbeResult(val formats: List<Fmt>, val thumbnail: String?, val title: String?)
 
 object Formats {
 
@@ -64,10 +64,10 @@ object Formats {
         val finished = process.waitFor(90, TimeUnit.SECONDS)
         if (!finished) {
             runCatching { process.destroyForcibly() }
-            return ProbeResult(emptyList(), null)
+            return ProbeResult(emptyList(), null, null)
         }
-        if (process.exitValue() != 0) return ProbeResult(emptyList(), null)
-        return ProbeResult(parse(output), thumbnail(output))
+        if (process.exitValue() != 0) return ProbeResult(emptyList(), null, null)
+        return ProbeResult(parse(output), thumbnail(output), string(output, "title"))
     }
 
     /** The largest picture the site offers, falling back to the single thumbnail field. */

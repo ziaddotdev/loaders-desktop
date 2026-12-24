@@ -117,6 +117,8 @@ class DownloadTask(
     val subtitleNote = mutableStateOf("")
     /** The exact stream ids the probe resolved, e.g. "137+140". */
     val resolvedFormat = mutableStateOf("")
+    /** The file name (without extension) this task writes to. */
+    val outputBase = mutableStateOf("")
     /** Picture the site advertised, shown while the download runs. */
     val thumbUrl = mutableStateOf("")
     val thumbImage = mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
