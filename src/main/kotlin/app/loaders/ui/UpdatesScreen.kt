@@ -51,8 +51,9 @@ private fun failText(error: Throwable, s: UiStrings): String {
         text.startsWith("the update has no") -> s.updateNeedsInstaller
         text.startsWith("could not move") -> s.updateNeedsInstaller
         text.contains("no installer attached", ignoreCase = true) -> s.updateNeedsInstaller
-        text.isBlank() -> s.updatesFailed
-        else -> text
+        // the red line stays in the interface language; the exact text went to
+        // the log and goes into the report, where it is useful
+        else -> s.updatesFailed
     }
 }
 

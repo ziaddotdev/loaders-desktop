@@ -41,6 +41,19 @@ jobs:
           path: LOADERS-windows-x64.zip
           if-no-files-found: error
 
+      - name: Check the zip carries the compatibility javaw.exe
+        shell: pwsh
+        run: |
+          $tmp = "zipcheck"
+          Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+          Expand-Archive -Path LOADERS-windows-x64.zip -DestinationPath $tmp -Force
+          if (-not (Test-Path "$tmp\runtime\bin\javaw.exe")) {
+            Get-ChildItem $tmp -Recurse -Filter *.exe | ForEach-Object { Write-Host ("exe: " + $_.FullName.Substring($tmp.Length)) }
+            throw "runtime/bin/javaw.exe is missing from the zip: an installed 0.7.2 or 0.7.3 cannot update itself without it"
+          }
+          Write-Host "zip carries runtime/bin/javaw.exe"
+          Get-ChildItem $tmp -Recurse -Filter javaw.exe | ForEach-Object { Write-Host ("FOUND " + $_.FullName.Substring($tmp.Length)) }
+
       - name: Find or install the WiX toolset
         shell: pwsh
         run: |
