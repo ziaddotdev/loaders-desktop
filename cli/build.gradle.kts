@@ -104,14 +104,16 @@ val cliArchiveName = "loaders-cli-${project.version}-$osLabel-$archLabel"
 val cliArchiveFile = if (osLabel == "windows") {
     tasks.register<Zip>("cliArchiveFile") {
         dependsOn(cliImage)
-        from(layout.buildDirectory.dir("jpackage/loaders-cli"))
+        // Nested under the program's own folder: untarring straight into a
+        // directory must not scatter bin/ and lib/ across it.
+        into("loaders-cli") { from(layout.buildDirectory.dir("jpackage/loaders-cli")) }
         archiveFileName.set("$cliArchiveName.zip")
         destinationDirectory.set(layout.buildDirectory.dir("dist"))
     }
 } else {
     tasks.register<Tar>("cliArchiveFile") {
         dependsOn(cliImage)
-        from(layout.buildDirectory.dir("jpackage/loaders-cli"))
+        into("loaders-cli") { from(layout.buildDirectory.dir("jpackage/loaders-cli")) }
         archiveFileName.set("$cliArchiveName.tar.gz")
         destinationDirectory.set(layout.buildDirectory.dir("dist"))
         compression = Compression.GZIP
