@@ -1,0 +1,143 @@
+name: msix
+
+# Builds the Microsoft Store package for LOADERS.
+#
+# The Store signs this package and owns its updates, so the build carries the
+# marker file that makes the app hide its own updater. Nothing here touches the
+# MSI and the zip: those keep the in-app updater and are built by windows.yml.
+#
+# Identity Name and Publisher must match the app's Product identity in Partner
+# Center character for character, or the Store rejects the upload. Both can be
+# overridden when the workflow is dispatched by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publisher:
+        description: "Publisher identity from Partner Center, e.g. CN=...."
+        required: true
+        default: "CN=11494C5C-9E00-418A-B777-522F18761C02"
+      identity:
+        description: "Package/Identity/Name from Partner Center"
+        required: true
+        default: "ZiadCorp.LOADERS"
+      version:
+        description: "Four-part package version, matching the app version"
+        required: true
+        default: "0.7.5.0"
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    env:
+      MSIX_PUBLISHER: ${{ inputs.publisher || 'CN=11494C5C-9E00-418A-B777-522F18761C02' }}
+      MSIX_IDENTITY: ${{ inputs.identity || 'ZiadCorp.LOADERS' }}
+      MSIX_VERSION: ${{ inputs.version || '0.7.5.0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Build the Windows app image
+        shell: pwsh
+        run: .\gradlew.bat --no-daemon --stacktrace createDistributable
+
+      - name: Lay out the package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "build\compose\binaries\main\app\LOADERS"
+          if (-not (Test-Path $app)) { throw "app image missing: $app" }
+          $layout = "msix-layout"
+          Remove-Item $layout -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory $layout | Out-Null
+          Copy-Item "$app\*" $layout -Recurse -Force
+          Copy-Item "packaging\msix\assets" $layout -Recurse -Force
+          Copy-Item "packaging\msix\NOTICE.txt" $layout -Force
+          Copy-Item "LICENSE" "$layout\LICENSE.txt" -Force
+          $manifest = Get-Content "packaging\msix\AppxManifest.xml" -Raw
+          $manifest = $manifest.Replace("@IDENTITY@", $env:MSIX_IDENTITY)
+          $manifest = $manifest.Replace("@PUBLISHER@", $env:MSIX_PUBLISHER)
+          $manifest = $manifest.Replace("@VERSION@", $env:MSIX_VERSION)
+          Set-Content "$layout\AppxManifest.xml" -Value $manifest -Encoding utf8NoBOM -NoNewline
+          # the marker the app looks for: this copy is the Store one, so it must
+          # not offer its own updater
+          Set-Content "$layout\store-install.txt" -Value "Microsoft Store build. Updates are installed by the Microsoft Store." -Encoding utf8NoBOM
+          Write-Host "identity: $env:MSIX_IDENTITY"
+          Write-Host "publisher: $env:MSIX_PUBLISHER"
+          Write-Host "version: $env:MSIX_VERSION"
+          Get-ChildItem $layout | Select-Object -First 12 | ForEach-Object { Write-Host ("  " + $_.Name) }
+
+      - name: Pack the MSIX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $kits = "C:\Program Files (x86)\Windows Kits\10\bin"
+          $makeappx = (Get-ChildItem $kits -Recurse -Filter makeappx.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -like "*\x64\*" } |
+            Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (-not $makeappx) { throw "makeappx.exe not found under $kits" }
+          Write-Host "makeappx: $makeappx"
+          & $makeappx pack /d msix-layout /p LOADERS.msix /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx pack exited $LASTEXITCODE" }
+          $msix = Get-Item LOADERS.msix
+          Write-Host ("msix: {0} bytes" -f $msix.Length)
+          Write-Host ("sha256: " + (Get-FileHash LOADERS.msix -Algorithm SHA256).Hash.ToLower())
+
+      - name: Sign with a throwaway certificate and install it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $plain = "loaders-msix-test"
+          $secure = ConvertTo-SecureString -String $plain -Force -AsPlainText
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $env:MSIX_PUBLISHER `
+            -KeyUsage DigitalSignature -CertStoreLocation "Cert:\CurrentUser\My" `
+            -FriendlyName "LOADERS MSIX install test" -NotAfter (Get-Date).AddDays(2)
+          Export-Certificate -Cert $cert -FilePath test.cer -Force | Out-Null
+          Export-PfxCertificate -Cert $cert -FilePath test.pfx -Password $secure -Force | Out-Null
+          Import-Certificate -FilePath test.cer -CertStoreLocation "Cert:\LocalMachine\TrustedPeople" | Out-Null
+          $kits = "C:\Program Files (x86)\Windows Kits\10\bin"
+          $signtool = (Get-ChildItem $kits -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -like "*\x64\*" } |
+            Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (-not $signtool) { throw "signtool.exe not found under $kits" }
+          & $signtool sign /fd SHA256 /f test.pfx /p $plain LOADERS.msix
+          if ($LASTEXITCODE -ne 0) { throw "signtool exited $LASTEXITCODE" }
+          Get-AuthenticodeSignature LOADERS.msix | Format-List Status, SignerCertificate | Out-String | Write-Host
+          # the real test: Windows has to accept and register the package
+          Add-AppxPackage -Path .\LOADERS.msix
+          $pkg = Get-AppxPackage -Name $env:MSIX_IDENTITY
+          if (-not $pkg) { throw "the package did not register" }
+          $pkg | Format-List Name, PackageFullName, Version, PublisherId, InstallLocation | Out-String | Write-Host
+          if (-not (Test-Path (Join-Path $pkg.InstallLocation "store-install.txt"))) { throw "the marker is missing from the installed package" }
+          # and the app itself has to know it is the Store copy: run the jar out
+          # of the installed package and ask it
+          $jar = Join-Path $pkg.InstallLocation "app\loaders.jar"
+          if (-not (Test-Path $jar)) { throw "app\loaders.jar is missing from the installed package" }
+          $out = & java -cp $jar app.loaders.MainKt --cli-store-build 2>&1
+          $out | Write-Host
+          if (-not ($out -match "store=true")) { throw "the installed package does not recognise itself as a Store build" }
+          "store build check passed: $($pkg.PackageFullName)" | Tee-Object -FilePath msix-install-report.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: LOADERS-msix
+          path: |
+            LOADERS.msix
+            msix-install-report.txt
+          if-no-files-found: warn
+
+      - name: Remove the test install
+        if: always()
+        shell: pwsh
+        run: |
+          Get-AppxPackage -Name $env:MSIX_IDENTITY | Remove-AppxPackage -ErrorAction SilentlyContinue
+          Write-Host "test install removed"
