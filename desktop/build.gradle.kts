@@ -220,8 +220,11 @@ fun linuxPackageTask(type: String, extra: List<String>) = tasks.register<Exec>("
         if (!File(image, "LOADERS").exists() && !File(image, "bin/LOADERS").exists()) {
             throw GradleException("no app image at ${image.absolutePath}; run createDistributable first")
         }
-        dest.deleteRecursively()
+        // Only clear this format's own file. Wiping the whole folder deleted the
+        // .deb when the .rpm ran next in the same build, which is how the first
+        // Linux run produced an rpm and no deb.
         dest.mkdirs()
+        dest.listFiles { file -> file.name.endsWith(".$type") }?.forEach { it.delete() }
         commandLine(
             listOf(
                 jpackage.absolutePath,
