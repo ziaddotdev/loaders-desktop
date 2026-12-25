@@ -117,11 +117,11 @@ jobs:
           if (-not $pkg) { throw "the package did not register" }
           $pkg | Format-List Name, PackageFullName, Version, PublisherId, InstallLocation | Out-String | Write-Host
           if (-not (Test-Path (Join-Path $pkg.InstallLocation "store-install.txt"))) { throw "the marker is missing from the installed package" }
-          # and the app itself has to know it is the Store copy: run the jar out
-          # of the installed package and ask it
+          # and the app itself has to know it is the Store copy: run the check out of
+          # the installed package and ask it
           $jar = Join-Path $pkg.InstallLocation "app\loaders.jar"
           if (-not (Test-Path $jar)) { throw "app\loaders.jar is missing from the installed package" }
-          $out = & java -cp $jar app.loaders.MainKt --cli-store-build 2>&1
+          $out = & java -cp $jar app.loaders.updates.StoreCheckKt 2>&1
           $out | Write-Host
           if (-not ($out -match "store=true")) { throw "the installed package does not recognise itself as a Store build" }
           "store build check passed: $($pkg.PackageFullName)" | Tee-Object -FilePath msix-install-report.txt
