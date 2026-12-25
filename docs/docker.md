@@ -9,6 +9,24 @@ docker run --rm --init -u "$(id -u):$(id -g)" \
   loaders "https://www.youtube.com/watch?v=..."
 ```
 
+## Is it verified?
+
+Yes, by `.github/workflows/docker.yml`, on a runner that has a daemon. That job
+builds the image and then uses it: it checks the container runs as uid 1000 and
+not root, that `--help` and `--version` print, that yt-dlp, ffmpeg and deno are
+inside, and then downloads a clip that the runner itself serves over HTTP, so a
+red step means the image rather than some outside host.
+
+What that run measured on 2026-12-25 (run 51815892499):
+
+| | |
+| --- | --- |
+| image size | 728 MB |
+| user | `uid=1000(loaders) gid=1000(loaders)` |
+| ffmpeg | 5.1.9-0+deb12u1, from Debian |
+| yt-dlp | `/usr/local/bin/yt-dlp`, the release baked at build time |
+| download inside the container | `done: /downloads/out/clip.mp4 (44.6 KB)`, exit code 0 |
+
 ## Build it
 
 From the root of the repository:
