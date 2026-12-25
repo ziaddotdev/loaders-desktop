@@ -145,7 +145,7 @@ jobs:
           $lines += ""
           $lines += "Unzip it and run LOADERS.exe. Same app as the installer. The in-app updater always downloads the zip, because it swaps the app folder in place."
           $lines += ""
-          $lines += "**Updating from 0.7.2 or older:** those builds cannot update themselves from inside the app, because their update check looks for a file that never existed. Install this version once by hand with the MSI above. From 0.7.3 onward, updates happen inside the app."
+          $lines += "**Already on 0.7.3 or older:** install this MSI once by hand. Those builds stop every update at a check that looks for a file no build contains, so they cannot update themselves. After this one manual install, the app updates itself from inside."
           $lines += ""
           $lines += "## ويندوز 10 و11"
           $lines += ""
@@ -161,7 +161,7 @@ jobs:
           $lines += ""
           $lines += "فك الضغط وشغّل LOADERS.exe. نفس البرنامج اللي في المُثبِّت. التحديث من جوه البرنامج بينزّل الـ zip دايمًا، لأنه بيستبدل مجلد البرنامج نفسه."
           $lines += ""
-          $lines += "**لو انت على ٠.٧.٢ أو أقدم:** النسخ دي مش بتحدّث نفسها من جوه البرنامج، لأن فحص التحديث فيها بيدوّر على ملف مش موجود أصلًا. نزّل الـ MSI اللي فوق وسطّبه بإيدك مرة واحدة. من ٠.٧.٣ ورايح التحديث بيشتغل من جوه البرنامج."
+          $lines += "**لو انت على ٠.٧.٣ أو أقدم:** نزّل الـ MSI اللي فوق وسطّبه بإيدك مرة واحدة. النسخ دي بتوقف كل تحديث عند فحص بيدوّر على ملف مفيش نسخة بتعمله، فمش بتقدر تحدّث نفسها. بعد التسطيبة اليدوية دي، التطبيق بيحدّث نفسه من جوه."
           Set-Content -Path notes.md -Value $lines -Encoding utf8
           $assets = @("LOADERS-windows-x64.zip")
           if ($hasMsi) { $assets += "LOADERS-windows-x64.msi" }
