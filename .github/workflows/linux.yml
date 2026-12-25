@@ -6,7 +6,6 @@ name: linux-build
 on:
   workflow_dispatch:
   push:
-    branches: [linux-cli-targets]
     tags: ["v*"]
 
 permissions:

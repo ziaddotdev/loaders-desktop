@@ -1,0 +1,69 @@
+name: docker-build
+
+# Builds docker/Dockerfile and then uses the image, because a Dockerfile that has
+# never been built is a guess. Runs on a machine that has a daemon; the agent that
+# wrote it had none.
+on:
+  workflow_dispatch:
+  push:
+    branches: [linux-cli-targets]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: |
+          docker build -f docker/Dockerfile -t loaders:ci .
+          docker images loaders:ci --format 'image size: {{.Size}}'
+
+      - name: It runs as a normal user, not root
+        run: |
+          docker run --rm --entrypoint id loaders:ci | tee id.txt
+          if grep -q "uid=0" id.txt; then echo "the image runs as root"; exit 1; fi
+          grep -q "uid=1000" id.txt || { echo "expected uid 1000"; exit 1; }
+
+      - name: It prints to a terminal
+        run: |
+          docker run --rm loaders:ci --help | tee help.txt
+          grep -q "download a video or a playlist from the terminal" help.txt
+          docker run --rm loaders:ci --version
+
+      - name: It carries the tools it needs
+        run: |
+          docker run --rm --entrypoint yt-dlp loaders:ci --version
+          docker run --rm --entrypoint ffmpeg loaders:ci -version | head -1
+          docker run --rm --entrypoint deno loaders:ci --version
+
+      - name: A real download, served from the runner so no outside host can fail it
+        run: |
+          mkdir -p dl cfg
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/dl:/downloads" --entrypoint /usr/bin/ffmpeg loaders:ci \
+            -hide_banner -loglevel error -f lavfi -i "testsrc=duration=3:size=320x240:rate=25" \
+            -f lavfi -i "sine=frequency=440:duration=3" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \
+            /downloads/clip.mp4
+          ls -l dl
+          python3 -m http.server 8099 --directory dl &
+          SERVER=$!
+          sleep 2
+          docker run --rm --init --network host -u "$(id -u):$(id -g)" \
+            -v "$PWD/dl:/downloads" -v "$PWD/cfg:/config" \
+            loaders:ci "http://127.0.0.1:8099/clip.mp4" -o /downloads/out
+          CODE=$?
+          kill $SERVER || true
+          echo "cli exit code: $CODE"
+          test $CODE -eq 0 || { echo "the download failed"; exit 1; }
+          ls -l dl/out
+          test -s dl/out/clip.mp4 || { echo "no file landed in the volume"; exit 1; }
+
+      - name: What the volumes ended up holding
+        run: |
+          find cfg -type f | head -20
+          find dl -type f | head -20
