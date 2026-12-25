@@ -139,6 +139,13 @@ private fun runMain(args: Array<String>) {
         ar.forEach { println("ar: " + it) }
         return
     }
+    if (args.isNotEmpty() && args[0] == "--cli-store-build") {
+        // says which copy this is: the Microsoft Store build must not offer its
+        // own updater, the MSI and the zip must keep it
+        println("image=" + app.loaders.updates.Updater.installDir().absolutePath)
+        println("store=" + app.loaders.updates.PackagedInstall.isStore)
+        return
+    }
     if (args.isNotEmpty() && args[0] == "--cli-probe") {
         cliProbe(args)
         return

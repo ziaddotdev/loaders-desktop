@@ -32,6 +32,7 @@ import app.loaders.AppState
 import app.loaders.TaskStatus
 import app.loaders.updates.APP_VERSION
 import app.loaders.updates.Changelog
+import app.loaders.updates.PackagedInstall
 import app.loaders.updates.ReleaseInfo
 import app.loaders.updates.Releases
 import app.loaders.updates.Updater
@@ -117,6 +118,10 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
     var release by remember { mutableStateOf<ReleaseInfo?>(null) }
     var message by remember { mutableStateOf("") }
 
+    // the Microsoft Store build has no in-app updater: the Store replaces the
+    // package itself. The MSI and the zip carry no marker, so they keep it.
+    val storeBuild = PackagedInstall.isStore
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader(s.updatesApp)
         LoadersCard {
@@ -126,106 +131,71 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
             }
             Divider()
             Column(Modifier.padding(Space.md)) {
-                when (check) {
-                    CheckState.AVAILABLE -> {
-                        val info = release
-                        if (info != null) {
-                            Text(
-                                s.updatesAvailable.replace("{v}", info.version),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                            WhatsNew(info.version, s, state.lang.value == app.loaders.Lang.AR)
-                        }
-                    }
-                    CheckState.UP_TO_DATE -> Text(s.updatesUpToDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CheckState.CHECKING -> Working(s.updatesChecking)
-                    CheckState.DOWNLOADING -> Working(s.updatesDownloading)
-                    CheckState.READY -> Text(s.updatesReady, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                    CheckState.FAILED -> {
-                        Text(message.ifBlank { s.updatesFailed }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        var reported by remember { mutableStateOf(false) }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = {
-                                val text = app.loaders.ErrorReport.open(message.ifBlank { s.updatesFailed }, "update install")
-                                val sel = java.awt.datatransfer.StringSelection(text)
-                                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
-                                reported = true
-                            }) {
-                                Text(s.reportError, color = MaterialTheme.colorScheme.secondary)
-                            }
-                            TextButton(onClick = {
-                                val text = app.loaders.ErrorReport.body(message.ifBlank { s.updatesFailed }, "update install")
-                                val sel = java.awt.datatransfer.StringSelection(text)
-                                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
-                                reported = true
-                            }) {
-                                Text(if (reported) s.reportCopied else s.reportCopy, color = MaterialTheme.colorScheme.secondary)
-                            }
-                        }
-                    }
-                    CheckState.IDLE -> Text(s.updatesHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (check != CheckState.AVAILABLE) {
+                if (storeBuild) {
+                    // the Store owns updates for this copy: say so plainly and
+                    // leave the GitHub check out of the page entirely
+                    Text(
+                        s.updatesStore,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(Space.md))
                     WhatsNew(APP_VERSION, s, state.lang.value == app.loaders.Lang.AR)
-                }
-                Spacer(Modifier.height(Space.md))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.weight(1f))
-                    if (check == CheckState.FAILED && release?.msiUrl != null && app.loaders.AppPaths.isWindows) {
-                        val info = release
-                        OutlinedButton(
-                            onClick = {
-                                if (info == null) return@OutlinedButton
-                                check = CheckState.DOWNLOADING
-                                Thread {
-                                    runCatching { Updater.installWithInstaller(info) { } }
-                                        .onSuccess {
-                                            check = CheckState.READY
-                                            message = ""
-                                            Thread {
-                                                Thread.sleep(800)
-                                                kotlin.system.exitProcess(0)
-                                            }.apply { isDaemon = true }.start()
-                                        }
-                                        .onFailure { error ->
-                                            check = CheckState.FAILED
-                                            message = failText(error, s)
-                                        }
-                                }.apply { isDaemon = true }.start()
-                            },
-                            shape = PillShape,
-                        ) {
-                            Text(s.updatesUseInstaller)
+                } else {
+                    when (check) {
+                        CheckState.AVAILABLE -> {
+                            val info = release
+                            if (info != null) {
+                                Text(
+                                    s.updatesAvailable.replace("{v}", info.version),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                                WhatsNew(info.version, s, state.lang.value == app.loaders.Lang.AR)
+                            }
                         }
-                        Spacer(Modifier.width(Space.sm))
+                        CheckState.UP_TO_DATE -> Text(s.updatesUpToDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        CheckState.CHECKING -> Working(s.updatesChecking)
+                        CheckState.DOWNLOADING -> Working(s.updatesDownloading)
+                        CheckState.READY -> Text(s.updatesReady, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                        CheckState.FAILED -> {
+                            Text(message.ifBlank { s.updatesFailed }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            var reported by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = {
+                                    val text = app.loaders.ErrorReport.open(message.ifBlank { s.updatesFailed }, "update install")
+                                    val sel = java.awt.datatransfer.StringSelection(text)
+                                    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
+                                    reported = true
+                                }) {
+                                    Text(s.reportError, color = MaterialTheme.colorScheme.secondary)
+                                }
+                                TextButton(onClick = {
+                                    val text = app.loaders.ErrorReport.body(message.ifBlank { s.updatesFailed }, "update install")
+                                    val sel = java.awt.datatransfer.StringSelection(text)
+                                    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
+                                    reported = true
+                                }) {
+                                    Text(if (reported) s.reportCopied else s.reportCopy, color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
+                        }
+                        CheckState.IDLE -> Text(s.updatesHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Button(
-                        onClick = {
-                            when (check) {
-                                CheckState.AVAILABLE -> {
-                                    val info = release ?: return@Button
-                                    // the app exits to let the folder swap happen, so a
-                                    // running download would be killed halfway
-                                    val active = state.tasks.any {
-                                        it.status.value == TaskStatus.QUEUED ||
-                                            it.status.value == TaskStatus.DOWNLOADING ||
-                                            it.status.value == TaskStatus.MERGING ||
-                                            it.status.value == TaskStatus.SUBTITLES
-                                    }
-                                    if (active) {
-                                        check = CheckState.FAILED
-                                        message = s.updatesWaitDownloads
-                                        return@Button
-                                    }
-                                    if (!Updater.canWrite(Updater.installDir())) {
-                                        check = CheckState.FAILED
-                                        message = s.updateNotWritable
-                                        return@Button
-                                    }
+                    if (check != CheckState.AVAILABLE) {
+                        WhatsNew(APP_VERSION, s, state.lang.value == app.loaders.Lang.AR)
+                    }
+                    Spacer(Modifier.height(Space.md))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(1f))
+                        if (check == CheckState.FAILED && release?.msiUrl != null && app.loaders.AppPaths.isWindows) {
+                            val info = release
+                            OutlinedButton(
+                                onClick = {
+                                    if (info == null) return@OutlinedButton
                                     check = CheckState.DOWNLOADING
                                     Thread {
-                                        runCatching { Updater.stageAndSwap(info) { } }
+                                        runCatching { Updater.installWithInstaller(info) { } }
                                             .onSuccess {
                                                 check = CheckState.READY
                                                 message = ""
@@ -239,31 +209,78 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                                                 message = failText(error, s)
                                             }
                                     }.apply { isDaemon = true }.start()
-                                }
-                                else -> {
-                                    check = CheckState.CHECKING
-                                    Thread {
-                                        runCatching { Releases.latest() }
-                                            .onSuccess { info ->
-                                                release = info
-                                                check = if (info != null && Releases.isNewer(info.version)) CheckState.AVAILABLE else CheckState.UP_TO_DATE
-                                            }
-                                            .onFailure { error ->
-                                                check = CheckState.FAILED
-                                                message = failText(error, s)
-                                            }
-                                    }.apply { isDaemon = true }.start()
-                                }
+                                },
+                                shape = PillShape,
+                            ) {
+                                Text(s.updatesUseInstaller)
                             }
-                        },
-                        enabled = check != CheckState.CHECKING && check != CheckState.DOWNLOADING,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary,
-                        ),
-                        shape = PillShape,
-                    ) {
-                        Text(if (check == CheckState.AVAILABLE) s.updatesInstall else s.updatesCheck)
+                            Spacer(Modifier.width(Space.sm))
+                        }
+                        Button(
+                            onClick = {
+                                when (check) {
+                                    CheckState.AVAILABLE -> {
+                                        val info = release ?: return@Button
+                                        // the app exits to let the folder swap happen, so a
+                                        // running download would be killed halfway
+                                        val active = state.tasks.any {
+                                            it.status.value == TaskStatus.QUEUED ||
+                                                it.status.value == TaskStatus.DOWNLOADING ||
+                                                it.status.value == TaskStatus.MERGING ||
+                                                it.status.value == TaskStatus.SUBTITLES
+                                        }
+                                        if (active) {
+                                            check = CheckState.FAILED
+                                            message = s.updatesWaitDownloads
+                                            return@Button
+                                        }
+                                        if (!Updater.canWrite(Updater.installDir())) {
+                                            check = CheckState.FAILED
+                                            message = s.updateNotWritable
+                                            return@Button
+                                        }
+                                        check = CheckState.DOWNLOADING
+                                        Thread {
+                                            runCatching { Updater.stageAndSwap(info) { } }
+                                                .onSuccess {
+                                                    check = CheckState.READY
+                                                    message = ""
+                                                    Thread {
+                                                        Thread.sleep(800)
+                                                        kotlin.system.exitProcess(0)
+                                                    }.apply { isDaemon = true }.start()
+                                                }
+                                                .onFailure { error ->
+                                                    check = CheckState.FAILED
+                                                    message = failText(error, s)
+                                                }
+                                        }.apply { isDaemon = true }.start()
+                                    }
+                                    else -> {
+                                        check = CheckState.CHECKING
+                                        Thread {
+                                            runCatching { Releases.latest() }
+                                                .onSuccess { info ->
+                                                    release = info
+                                                    check = if (info != null && Releases.isNewer(info.version)) CheckState.AVAILABLE else CheckState.UP_TO_DATE
+                                                }
+                                                .onFailure { error ->
+                                                    check = CheckState.FAILED
+                                                    message = failText(error, s)
+                                                }
+                                        }.apply { isDaemon = true }.start()
+                                    }
+                                }
+                            },
+                            enabled = check != CheckState.CHECKING && check != CheckState.DOWNLOADING,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondary,
+                                contentColor = MaterialTheme.colorScheme.onSecondary,
+                            ),
+                            shape = PillShape,
+                        ) {
+                            Text(if (check == CheckState.AVAILABLE) s.updatesInstall else s.updatesCheck)
+                        }
                     }
                 }
             }

@@ -71,4 +71,5 @@ src/main/kotlin/app/loaders/
 
 - Downloads are plain files in the folder you pick. Nothing is uploaded.
 - Cancel stops the yt-dlp process; the `.part` file is left behind for a retry.
-- The app is closed source; keep the repo private if that is the intent.
+- LOADERS is free software under the GNU General Public License v3.0; see
+  `LICENSE`. There is no tracking, no analytics and no telemetry.
