@@ -65,7 +65,7 @@ val cliImage by tasks.registering(Exec::class) {
         destDir.get().asFile.mkdirs()
     }
     doFirst {
-        commandLine(
+        val arguments = mutableListOf(
             jpackage.get().absolutePath,
             "--type", "app-image",
             "--name", "loaders-cli",
@@ -79,6 +79,14 @@ val cliImage by tasks.registering(Exec::class) {
             "--java-options", "-Dfile.encoding=UTF-8",
             "--dest", destDir.get().asFile.absolutePath,
         )
+        // Without this the Windows launcher is a GUI-subsystem program: it has no
+        // console of its own, so stdout goes nowhere and every command looks like
+        // it did nothing. The flag does not exist on Linux or macOS, where the
+        // launcher is an ordinary executable and already has the terminal.
+        if (System.getProperty("os.name").lowercase().contains("win")) {
+            arguments += "--win-console"
+        }
+        commandLine(arguments)
     }
 }
 
