@@ -1,0 +1,11 @@
+LOADERS
+Copyright (C) 2026 Ziad Yahya
+
+LOADERS is free software under the GNU General Public License, version 3.
+The full text is in LICENSE.txt next to this file.
+
+The source code is at https://github.com/ziaddotdev/loaders-desktop
+
+This build is the Microsoft Store one. The Store installs its updates, so the
+app does not update itself here. The installer and the zip builds from the
+same source keep the in-app updater.
