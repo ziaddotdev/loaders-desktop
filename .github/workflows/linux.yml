@@ -6,6 +6,7 @@ name: linux-build
 on:
   workflow_dispatch:
   push:
+    branches: [linux-cli-targets]
     tags: ["v*"]
 
 permissions:
@@ -38,10 +39,12 @@ jobs:
           dpkg-deb --version | head -1
           rpmbuild --version
 
-      # createDistributable also puts yt-dlp, ffmpeg and ffprobe into lib/tools,
-      # so an installed copy needs nothing from the machine it lands on.
-      - name: Build the app image
-        run: ./gradlew --no-daemon --stacktrace :desktop:createDistributable
+      # One Gradle invocation: packageDeb and packageRpm both need the app image,
+      # and createDistributable downloads ~350 MB of tools while it builds it, so
+      # running it once matters. It also puts yt-dlp, ffmpeg and ffprobe into
+      # lib/tools, so an installed copy needs nothing from the machine it lands on.
+      - name: Build the app image, the .deb and the .rpm
+        run: ./gradlew --no-daemon --stacktrace :desktop:createDistributable :desktop:packageDeb :desktop:packageRpm
 
       - name: Check the image is complete
         run: |
@@ -60,12 +63,6 @@ jobs:
         run: |
           tar -C desktop/build/compose/binaries/main/app -czf "LOADERS-$VER-linux-x64.tar.gz" LOADERS
           ls -l "LOADERS-$VER-linux-x64.tar.gz"
-
-      - name: Build the .deb
-        run: ./gradlew --no-daemon :desktop:packageDeb
-
-      - name: Build the .rpm
-        run: ./gradlew --no-daemon :desktop:packageRpm
 
       - name: Show what was produced
         run: |

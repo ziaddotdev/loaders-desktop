@@ -83,40 +83,43 @@ val cliImage by tasks.registering(Exec::class) {
 }
 
 // What a person actually downloads: the app image in one archive, named for the
-// OS it runs on.
+// OS it runs on. The archive task has to be registered at the top level; Gradle
+// refuses to create a task from inside another task's configuration block.
+val osLabel = System.getProperty("os.name").lowercase().let {
+    when {
+        it.contains("win") -> "windows"
+        it.contains("mac") || it.contains("darwin") -> "macos"
+        else -> "linux"
+    }
+}
+val archLabel = System.getProperty("os.arch").lowercase().let {
+    when {
+        it == "amd64" || it == "x86_64" -> "x64"
+        it == "aarch64" || it == "arm64" -> "arm64"
+        else -> it
+    }
+}
+val cliArchiveName = "loaders-cli-${project.version}-$osLabel-$archLabel"
+
+val cliArchiveFile = if (osLabel == "windows") {
+    tasks.register<Zip>("cliArchiveFile") {
+        dependsOn(cliImage)
+        from(layout.buildDirectory.dir("jpackage/loaders-cli"))
+        archiveFileName.set("$cliArchiveName.zip")
+        destinationDirectory.set(layout.buildDirectory.dir("dist"))
+    }
+} else {
+    tasks.register<Tar>("cliArchiveFile") {
+        dependsOn(cliImage)
+        from(layout.buildDirectory.dir("jpackage/loaders-cli"))
+        archiveFileName.set("$cliArchiveName.tar.gz")
+        destinationDirectory.set(layout.buildDirectory.dir("dist"))
+        compression = Compression.GZIP
+    }
+}
+
 val cliArchive by tasks.registering {
     group = "distribution"
     description = "Packs the CLI app image into one archive for this OS."
-    dependsOn(cliImage)
-    val imageDir = layout.buildDirectory.dir("jpackage/loaders-cli")
-    val osName = System.getProperty("os.name").lowercase()
-    val osLabel = when {
-        osName.contains("win") -> "windows"
-        osName.contains("mac") || osName.contains("darwin") -> "macos"
-        else -> "linux"
-    }
-    val archLabel = System.getProperty("os.arch").lowercase().let {
-        when {
-            it == "amd64" || it == "x86_64" -> "x64"
-            it == "aarch64" || it == "arm64" -> "arm64"
-            else -> it
-        }
-    }
-    val baseName = "loaders-cli-${project.version}-$osLabel-$archLabel"
-    if (osLabel == "windows") {
-        val zipTask = tasks.register<Zip>("cliArchiveZip") {
-            from(imageDir)
-            archiveFileName.set("$baseName.zip")
-            destinationDirectory.set(layout.buildDirectory.dir("dist"))
-        }
-        dependsOn(zipTask)
-    } else {
-        val tarTask = tasks.register<Tar>("cliArchiveTar") {
-            from(imageDir)
-            archiveFileName.set("$baseName.tar.gz")
-            destinationDirectory.set(layout.buildDirectory.dir("dist"))
-            compression = Compression.GZIP
-        }
-        dependsOn(tarTask)
-    }
+    dependsOn(cliArchiveFile)
 }
