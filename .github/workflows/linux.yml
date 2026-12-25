@@ -1,0 +1,86 @@
+name: linux-build
+
+# The Linux app image, the .deb and the .rpm have to be built on Linux, and
+# jpackage only builds the package format of the machine it runs on. This is that
+# machine. Nothing is published from here: the artifacts are attached to the run.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Read the version
+        run: |
+          VER=$(grep -m1 -oE 'version = "[^"]+"' build.gradle.kts | sed 's/.*"\(.*\)"/\1/')
+          echo "building LOADERS $VER for linux"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Tools jpackage needs for a .deb and a .rpm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fakeroot rpm
+          dpkg-deb --version | head -1
+          rpmbuild --version
+
+      # createDistributable also puts yt-dlp, ffmpeg and ffprobe into lib/tools,
+      # so an installed copy needs nothing from the machine it lands on.
+      - name: Build the app image
+        run: ./gradlew --no-daemon --stacktrace :desktop:createDistributable
+
+      - name: Check the image is complete
+        run: |
+          APP=desktop/build/compose/binaries/main/app/LOADERS
+          test -x "$APP/bin/LOADERS" || { echo "no launcher"; exit 1; }
+          test -f "$APP/lib/app/loaders.jar" || { echo "no loaders.jar"; exit 1; }
+          test -x "$APP/lib/tools/yt-dlp" || { echo "no yt-dlp in the image"; exit 1; }
+          test -x "$APP/lib/tools/ffmpeg" || { echo "no ffmpeg in the image"; exit 1; }
+          test -x "$APP/lib/tools/ffprobe" || { echo "no ffprobe in the image"; exit 1; }
+          test -f "$APP/VERSION" || { echo "no VERSION marker"; exit 1; }
+          cat "$APP/VERSION"
+          cat "$APP/lib/tools/VERSIONS.txt"
+          du -sh "$APP"
+
+      - name: Pack the app image
+        run: |
+          tar -C desktop/build/compose/binaries/main/app -czf "LOADERS-$VER-linux-x64.tar.gz" LOADERS
+          ls -l "LOADERS-$VER-linux-x64.tar.gz"
+
+      - name: Build the .deb
+        run: ./gradlew --no-daemon :desktop:packageDeb
+
+      - name: Build the .rpm
+        run: ./gradlew --no-daemon :desktop:packageRpm
+
+      - name: Show what was produced
+        run: |
+          ls -l desktop/build/linux-packages/ || true
+          for f in desktop/build/linux-packages/*.deb; do dpkg-deb -I "$f" | head -20; done
+          for f in desktop/build/linux-packages/*.rpm; do rpm -qip "$f"; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LOADERS-linux-x64
+          path: LOADERS-${{ env.VER }}-linux-x64.tar.gz
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LOADERS-linux-packages
+          path: desktop/build/linux-packages/*
+          if-no-files-found: warn

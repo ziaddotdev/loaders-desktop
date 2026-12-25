@@ -123,7 +123,6 @@ class DownloadTask(
     val outputBase = mutableStateOf("")
     /** Picture the site advertised, shown while the download runs. */
     val thumbUrl = mutableStateOf("")
-    val thumbImage = mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
     /** Current post-processing stage reported by yt-dlp: merge, convert, audio, ... */
     val phase = mutableStateOf("")
     /** When the current stage started, so the row can show how long it has been there. */

@@ -590,7 +590,7 @@ private fun ActiveRow(task: DownloadTask, state: AppState, s: Strings) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp), remote = task.thumbImage.value)
+                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp), remote = app.loaders.ui.rememberRemoteThumb(task))
                 Spacer(Modifier.width(12.dp))
                 Text(
                     task.displayName,
@@ -664,7 +664,7 @@ private fun FinishedRow(task: DownloadTask, state: AppState, s: Strings) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp), remote = task.thumbImage.value)
+                Thumb(task.thumbPath.value, Modifier.width(88.dp).height(50.dp), remote = app.loaders.ui.rememberRemoteThumb(task))
                 Spacer(Modifier.width(12.dp))
                 Text(
                     task.displayName,

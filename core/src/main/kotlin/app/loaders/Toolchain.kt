@@ -19,8 +19,43 @@ import kotlin.concurrent.thread
 class Toolchain(private val binDir: File) {
 
     private val isWindows: Boolean = AppPaths.isWindows
+    private val isMac: Boolean = System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("darwin") }
+    private val isArm: Boolean = System.getProperty("os.arch").lowercase().let { it == "aarch64" || it == "arm64" }
 
     private fun exeName(base: String) = if (isWindows) "$base.exe" else base
+
+    /**
+     * Tools that ship inside the package. The Linux image carries yt-dlp, ffmpeg
+     * and ffprobe in lib/tools, next to the bundled runtime; the Docker image
+     * puts them on PATH instead. Checked after the user's own copy (so an update
+     * can still replace them) and before PATH (so a packaged build uses what it
+     * was tested with).
+     */
+    private val bundledDir: File? = runCatching {
+        val explicit = System.getProperty("loaders.tools.dir")
+        val dir = if (!explicit.isNullOrBlank()) {
+            File(explicit)
+        } else {
+            File(File(System.getProperty("java.home")).parentFile, "tools")
+        }
+        dir.takeIf { it.isDirectory }
+    }.getOrNull()
+
+    /** The release asset that fits this machine. yt-dlp publishes one per platform. */
+    private fun ytDlpAsset(): String = when {
+        isWindows -> "yt-dlp.exe"
+        isMac -> "yt-dlp_macos"
+        isArm -> "yt-dlp_linux_aarch64"
+        else -> "yt-dlp_linux"
+    }
+
+    private fun denoAsset(): String = when {
+        isWindows -> "deno-x86_64-pc-windows-msvc.zip"
+        isMac && isArm -> "deno-aarch64-apple-darwin.zip"
+        isMac -> "deno-x86_64-apple-darwin.zip"
+        isArm -> "deno-aarch64-unknown-linux-gnu.zip"
+        else -> "deno-x86_64-unknown-linux-gnu.zip"
+    }
 
     fun ytDlp(): File? = find("yt-dlp")
 
@@ -41,11 +76,7 @@ class Toolchain(private val binDir: File) {
         if (deno() != null) return
         runCatching {
             val target = File(binDir, exeName("deno"))
-            val url = if (isWindows) {
-                "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip"
-            } else {
-                "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip"
-            }
+            val url = "https://github.com/denoland/deno/releases/latest/download/" + denoAsset()
             val zip = File(binDir, "deno.zip")
             download(url, zip) { }
             ZipInputStream(zip.inputStream().buffered()).use { zis ->
@@ -60,13 +91,17 @@ class Toolchain(private val binDir: File) {
             }
             zip.delete()
             if (!isWindows) target.setExecutable(true)
-        }.onFailure { CrashGuard.log("deno bootstrap", it) }
+        }.onFailure { Log.w("deno", "bootstrap failed: " + (it.message ?: it.javaClass.simpleName)) }
     }
 
     private fun find(base: String): File? {
         val name = exeName(base)
         val local = File(binDir, name)
         if (local.isFile && local.length() > 0) return local
+        bundledDir?.let { dir ->
+            val bundled = File(dir, name)
+            if (bundled.isFile && bundled.length() > 0) return bundled
+        }
         val path = System.getenv("PATH") ?: return null
         for (dir in path.split(File.pathSeparatorChar)) {
             if (dir.isBlank()) continue
@@ -97,13 +132,9 @@ class Toolchain(private val binDir: File) {
             if (force || File(binDir, exeName("yt-dlp")).let { !it.isFile || it.length() == 0L }) {
                 onStage(Stage.YTDLP, 0f)
                 val target = File(binDir, exeName("yt-dlp"))
-                val url = if (isWindows) {
-                    "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
-                } else {
-                    // the standalone build: the plain "yt-dlp" asset is a Python
-                    // zipapp that needs Python 3.11+, which is not guaranteed
-                    "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
-                }
+                // the standalone build: the plain "yt-dlp" asset is a Python
+                // zipapp that needs Python 3.11+, which is not guaranteed
+                val url = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/" + ytDlpAsset()
                 download(url, target) { onStage(Stage.YTDLP, it) }
                 if (!isWindows) target.setExecutable(true)
             }

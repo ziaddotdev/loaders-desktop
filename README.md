@@ -55,20 +55,34 @@ that GitHub release.
 
 ## Layout
 
+Three modules, one build:
+
 ```
-src/main/kotlin/app/loaders/
-  Main.kt       window, entry point, headless --cli-download for testing
-  UI.kt         Compose UI (theme, header, input card, download rows, folder bar)
-  State.kt      app state, folder picker, open file/folder
-  Engine.kt     runs yt-dlp as a process, parses progress, probes links, subtitles
-  Toolchain.kt  finds or fetches yt-dlp and ffmpeg
-  Config.kt     paths and saved settings (plain properties file, local only)
-  Model.kt      download task and quality levels
-  Strings.kt    Arabic and English copy
+core/     the download engine, shared by the app and the CLI
+  Engine.kt        runs yt-dlp as a process, parses progress, probes links, subtitles
+  Toolchain.kt     finds, or fetches, yt-dlp / ffmpeg / deno
+  Formats.kt       turns a probe into the exact stream id to download
+  Media.kt         the "plays everywhere" H.264/AAC pass
+  Config.kt        paths and saved settings (plain properties file, local only)
+  Model.kt         download task and quality levels
+  Strings.kt       Arabic and English copy
+  Log.kt           the local log, scrubbed
+  library/         the download history
+  updates/         the in-app updater and the changelog
+
+cli/      the terminal program: `loaders <link>`, no window, no Compose UI
+
+desktop/  the Compose Desktop app
+  Main.kt          window and entry point
+  UI.kt            Compose UI (theme, header, input card, download rows, folder bar)
+  State.kt         app state, folder picker, open file/folder
+  WindowPrefs.kt   window geometry
+  ui/              the rest of the screens
 ```
 
 ## Notes
 
 - Downloads are plain files in the folder you pick. Nothing is uploaded.
 - Cancel stops the yt-dlp process; the `.part` file is left behind for a retry.
-- The app is closed source; keep the repo private if that is the intent.
+- LOADERS is free software under the GNU General Public License v3.0; see
+  `LICENSE`. There is no tracking, no analytics and no telemetry.

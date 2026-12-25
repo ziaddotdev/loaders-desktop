@@ -1,7 +1,5 @@
 package app.loaders
 
-import androidx.compose.ui.graphics.toComposeImageBitmap
-
 import java.io.File
 import java.util.ArrayDeque
 import java.util.concurrent.TimeUnit
@@ -155,10 +153,9 @@ class Engine(private val tools: Toolchain) {
         // quality's own expression and the default naming in place.
         val probed = runCatching { Formats.probeDetailed(ytDlp, task.url) }.getOrNull()
         val selector = task.formatId ?: probed?.let { Formats.selector(it.formats, task.quality.id) }
-        probed?.thumbnail?.let { picture ->
-            task.thumbUrl.value = picture
-            loadRemoteThumb(task, picture)
-        }
+        // The picture itself is drawn by whoever has a screen; the engine only
+        // reports the address it found.
+        probed?.thumbnail?.let { picture -> task.thumbUrl.value = picture }
         probed?.title?.let { title -> task.outputBase.value = outputBase(task, title) }
 
         val command = mutableListOf<String>()
@@ -371,7 +368,7 @@ class Engine(private val tools: Toolchain) {
             .take(140)
             .ifBlank { "video" }
         if (!AppPaths.isWindows && !canEncodeFileName(safe)) {
-            CrashGuard.log("filename degraded", IllegalStateException("the filesystem cannot encode: $safe"))
+            Log.w("engine", "the filesystem cannot encode this name: $safe")
         }
         var name = safe
         var index = 1
@@ -389,30 +386,6 @@ class Engine(private val tools: Toolchain) {
     }.getOrDefault(true)
 
     /** yt-dlp writes the thumbnail next to the video with the same base name. */
-    /**
-     * Fetches the advertised picture in the background so the row has a real
-     * image while the file is still downloading. Never blocks the download, and
-     * a failure just leaves the placeholder.
-     */
-    private fun loadRemoteThumb(task: DownloadTask, url: String) {
-        thread(isDaemon = true, name = "loaders-thumb-${task.id}") {
-            runCatching {
-                val client = java.net.http.HttpClient.newBuilder()
-                    .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
-                    .build()
-                val request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
-                    .header("User-Agent", "LOADERS-desktop")
-                    .GET()
-                    .build()
-                val response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
-                if (response.statusCode() in 200..299) {
-                    val image = org.jetbrains.skia.Image.makeFromEncoded(response.body())
-                    if (!task.cancelled) task.thumbImage.value = image.toComposeImageBitmap()
-                }
-            }
-        }
-    }
-
     private fun findThumbnail(video: File?): String {
         if (video == null) return ""
         val base = video.nameWithoutExtension

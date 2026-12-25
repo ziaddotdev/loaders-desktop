@@ -7,6 +7,10 @@ import java.util.Properties
 object AppPaths {
     val isWindows: Boolean = System.getProperty("os.name").lowercase().contains("win")
 
+    /** An explicit folder from the environment, for a container or a server. */
+    private fun envDir(name: String): File? =
+        System.getenv(name)?.trim()?.takeIf { it.isNotEmpty() }?.let { File(it) }
+
     private val root: File
         get() = if (isWindows) {
             File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"))
@@ -21,6 +25,9 @@ object AppPaths {
      * anything inside it would go with it. This path survives an update.
      */
     val baseDir: File by lazy {
+        // LOADERS_DATA_DIR wins: it is what a container bind-mounts, and it is the
+        // only way to keep settings, the log and the fetched tools on a volume.
+        envDir("LOADERS_DATA_DIR")?.let { explicit -> return@lazy explicit.apply { mkdirs() } }
         val dir = File(root, if (isWindows) "LOADERS-data" else "loaders").apply { mkdirs() }
         if (isWindows) migrateFromImageFolder(File(root, "LOADERS"), dir)
         dir
@@ -62,6 +69,7 @@ object AppPaths {
     val logFile: File by lazy { File(baseDir, "last-run.log") }
 
     val defaultDownloadDir: File by lazy {
+        envDir("LOADERS_DOWNLOAD_DIR")?.let { explicit -> return@lazy explicit }
         val downloads = File(System.getProperty("user.home"), "Downloads")
         if (downloads.isDirectory) downloads else File(System.getProperty("user.home"))
     }
@@ -154,56 +162,4 @@ object Config {
         props.setProperty("quality", id)
         save()
     }
-}
-/** Last window size and position, restored on launch and kept on a visible screen. */
-data class WindowGeometry(val x: Int, val y: Int, val width: Int, val height: Int)
-
-object WindowPrefs {
-    const val MIN_WIDTH = 880
-    const val MIN_HEIGHT = 600
-    const val DEFAULT_WIDTH = 1120
-    const val DEFAULT_HEIGHT = 780
-
-    private fun screens(): List<java.awt.Rectangle> = runCatching {
-        java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-            .screenDevices.map { it.defaultConfiguration.bounds }
-    }.getOrDefault(emptyList())
-
-    /** Saved geometry, clamped so the title bar is reachable on a monitor that exists now. */
-    fun load(): WindowGeometry {
-        val w = Config.windowWidth()
-        val h = Config.windowHeight()
-        val x = Config.windowX()
-        val y = Config.windowY()
-        if (w == null || h == null || x == null || y == null) return centred(screens(), DEFAULT_WIDTH, DEFAULT_HEIGHT)
-
-        val all = screens()
-        if (all.isEmpty()) return WindowGeometry(x, y, w.coerceAtLeast(MIN_WIDTH), h.coerceAtLeast(MIN_HEIGHT))
-        val maxW = all.maxOf { it.width }
-        val maxH = all.maxOf { it.height }
-        val width = w.coerceIn(MIN_WIDTH, maxOf(MIN_WIDTH, maxW))
-        val height = h.coerceIn(MIN_HEIGHT, maxOf(MIN_HEIGHT, maxH))
-
-        // the title bar has to sit on a screen we can actually see
-        val bar = java.awt.Rectangle(x, y, width, 48)
-        val reachable = all.any { screen ->
-            val overlap = screen.intersection(bar)
-            !overlap.isEmpty && overlap.width >= 120 && overlap.height >= 24
-        }
-        return if (reachable) WindowGeometry(x, y, width, height) else centred(all, width, height)
-    }
-
-    private fun centred(all: List<java.awt.Rectangle>, width: Int, height: Int): WindowGeometry {
-        val screen = all.firstOrNull() ?: return WindowGeometry(0, 0, width, height)
-        val w = width.coerceAtMost(screen.width)
-        val h = height.coerceAtMost(screen.height)
-        return WindowGeometry(
-            screen.x + ((screen.width - w) / 2).coerceAtLeast(0),
-            screen.y + ((screen.height - h) / 2).coerceAtLeast(0),
-            w,
-            h,
-        )
-    }
-
-    fun save(x: Int, y: Int, width: Int, height: Int) = Config.saveWindowGeometry(x, y, width, height)
 }
