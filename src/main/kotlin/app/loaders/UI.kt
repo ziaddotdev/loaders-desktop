@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +42,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -597,10 +604,25 @@ private fun ActiveRow(task: DownloadTask, state: AppState, s: Strings) {
                 Text(phaseText(task, s) ?: statusLabel(task.status.value, s), color = Gold, fontSize = 11.sp)
             }
             Spacer(Modifier.height(10.dp))
-            GoldBar(task.progress.value)
+            val busy = task.status.value == TaskStatus.MERGING || task.status.value == TaskStatus.SUBTITLES
+            if (busy) BusyBar() else GoldBar(task.progress.value)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(ltr("${(task.progress.value * 100).toInt()}%"), color = TextMain, fontSize = 11.sp)
+                if (busy) {
+                    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            kotlinx.coroutines.delay(1000)
+                            now = System.currentTimeMillis()
+                        }
+                    }
+                    val start = task.phaseStartedAt.value
+                    val seconds = if (start > 0) ((now - start) / 1000).coerceAtLeast(0) else 0
+                    Text(ltr("${seconds}s"), color = TextMain, fontSize = 11.sp)
+                    Text("  ·  ${s.phaseWorking}", color = TextDim, fontSize = 11.sp)
+                } else {
+                    Text(ltr("${(task.progress.value * 100).toInt()}%"), color = TextMain, fontSize = 11.sp)
+                }
                 if (task.sizeText.value.isNotEmpty()) {
                     Text("  ·  ${ltr(task.sizeText.value)}", color = TextDim, fontSize = 11.sp)
                 }
@@ -738,6 +760,41 @@ private fun FolderBar(state: AppState, s: Strings) {
             TextButton(onClick = { state.pickFolder() }) {
                 Text(s.changeFolder, color = TextDim, fontSize = 12.sp)
             }
+        }
+    }
+}
+
+/**
+ * The bar for work that has no percentage: merging, converting, fetching
+ * subtitles. yt-dlp reports those as stage lines, not as progress, so a moving
+ * segment says "still working" instead of a number that stopped.
+ */
+@Composable
+private fun BusyBar() {
+    val transition = rememberInfiniteTransition(label = "busy")
+    val shift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1100, easing = LinearEasing)),
+        label = "busyShift",
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(Line),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val segment = maxWidth * 0.34f
+            Box(
+                modifier = Modifier
+                    .offset(x = (maxWidth - segment) * shift)
+                    .width(segment)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Gold),
+            )
         }
     }
 }

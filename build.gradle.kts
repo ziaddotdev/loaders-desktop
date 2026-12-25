@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "app.loaders"
-version = "0.7.4"
+version = "0.7.5"
 
 val skikoVersion = providers.gradleProperty("skiko.version").getOrElse("0.8.18")
 
@@ -29,7 +29,7 @@ compose.desktop {
 
         nativeDistributions {
             packageName = "LOADERS"
-            packageVersion = "0.7.4"
+            packageVersion = "0.7.5"
             description = "LOADERS - video downloader"
             vendor = "LOADERS"
             windows {
@@ -102,6 +102,17 @@ gradle.projectsEvaluated {
         if (image.isDirectory) {
             image.resolve("VERSION").writeText(appImageVersion)
             renameMainJar(image)
+            // 0.7.2 and 0.7.3 refuse any update whose staged folder has no
+            // runtime/bin/javaw.exe, and a jpackage image has no java launcher at
+            // all (LOADERS.exe loads jvm.dll). Without this file an installed
+            // 0.7.2/0.7.3 downloads the update and then stops with "the update has
+            // no bundled runtime", so it can never update itself. The JDK's own
+            // javaw.exe is copied in - unused by this app - only so those builds
+            // pass their own check once.
+            val javaw = File(System.getProperty("java.home"), "bin/javaw.exe")
+            if (javaw.isFile) {
+                javaw.copyTo(File(image, "runtime/bin/javaw.exe"), overwrite = true)
+            }
         }
     }
 }

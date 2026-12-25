@@ -126,6 +126,8 @@ class DownloadTask(
     val thumbImage = mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
     /** Current post-processing stage reported by yt-dlp: merge, convert, audio, ... */
     val phase = mutableStateOf("")
+    /** When the current stage started, so the row can show how long it has been there. */
+    val phaseStartedAt = mutableStateOf(0L)
     val thumbPath = mutableStateOf("")
 
     @Volatile

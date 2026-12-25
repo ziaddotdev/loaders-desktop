@@ -216,7 +216,8 @@ fun SupportScreen(state: AppState, s: UiStrings) {
         Spacer(Modifier.height(Space.md))
         var showLog by remember { mutableStateOf(false) }
         var copied by remember { mutableStateOf(false) }
-        val logText = remember(showLog) { readLogTail() }
+        var savedTo by remember { mutableStateOf("") }
+        val logText = remember(showLog, savedTo) { readLogTail() }
         LoadersCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -236,6 +237,24 @@ fun SupportScreen(state: AppState, s: UiStrings) {
                 }) {
                     Text(if (copied) s.supportCopied else s.supportCopy, color = MaterialTheme.colorScheme.secondary)
                 }
+                TextButton(onClick = {
+                    val out = app.loaders.Log.saveTo(AppPaths.defaultDownloadDir)
+                    savedTo = out?.absolutePath.orEmpty()
+                    if (savedTo.isNotBlank()) {
+                        app.loaders.Log.i("support", "log saved to " + savedTo)
+                    }
+                }) {
+                    Text(s.supportSave, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+            if (savedTo.isNotBlank()) {
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    s.supportSaved.replace("{path}", savedTo),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             if (showLog) {
                 Spacer(Modifier.height(Space.sm))
@@ -259,6 +278,5 @@ fun SupportScreen(state: AppState, s: UiStrings) {
 
 /** The last part of the run log, for the person to read or copy. */
 private fun readLogTail(): String = runCatching {
-    val f = AppPaths.logFile
-    if (f.isFile) f.readText().takeLast(6000) else ""
+    app.loaders.Log.text().takeLast(6000)
 }.getOrDefault("")

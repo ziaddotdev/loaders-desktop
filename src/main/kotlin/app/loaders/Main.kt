@@ -72,6 +72,14 @@ fun main(args: Array<String>) {
 }
 
 private fun runMain(args: Array<String>) {
+    app.loaders.Log.i(
+        "app",
+        "start version=" + app.loaders.updates.APP_VERSION +
+            " os=" + System.getProperty("os.name") + " " + System.getProperty("os.version") +
+            " arch=" + System.getProperty("os.arch") +
+            " data=" + app.loaders.AppPaths.baseDir.absolutePath +
+            " image=" + app.loaders.updates.Updater.installDir().absolutePath,
+    )
     if (args.isNotEmpty() && args[0] == "--crash-test") {
         // used to prove the crash dialog on a real run
         error("deliberate test failure from --crash-test")

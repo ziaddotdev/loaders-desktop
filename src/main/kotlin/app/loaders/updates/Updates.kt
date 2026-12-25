@@ -1,6 +1,7 @@
 package app.loaders.updates
 
 import app.loaders.AppPaths
+import app.loaders.Log
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -11,7 +12,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.ZipInputStream
 
-const val APP_VERSION = "0.7.4"
+const val APP_VERSION = "0.7.5"
 const val REPO = "ziaddotdev/loaders-desktop-releases"
 
 data class ReleaseInfo(
@@ -19,6 +20,7 @@ data class ReleaseInfo(
     val name: String,
     val notes: String,
     val zipUrl: String?,
+    val msiUrl: String? = null,
 ) {
     val version: String get() = tag.removePrefix("v").removePrefix("V")
 }
@@ -38,15 +40,22 @@ object Releases {
             .header("User-Agent", "LOADERS-desktop")
             .GET()
             .build()
+        Log.i("update", "checking the latest release on GitHub")
         val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-        if (response.statusCode() != 200) throw IOException("GitHub answered ${response.statusCode()}")
+        if (response.statusCode() != 200) {
+            Log.w("update", "GitHub answered ${response.statusCode()}")
+            throw IOException("GitHub answered ${response.statusCode()}")
+        }
         val body = response.body()
         val tag = jsonString(body, "tag_name") ?: throw IOException("no tag in the release")
         val name = jsonString(body, "name") ?: tag
         val notes = jsonString(body, "body") ?: ""
         val zipUrl = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.zip)\"")
             .find(body)?.groupValues?.get(1)
-        return ReleaseInfo(tag, name, notes, zipUrl)
+        val msiUrl = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.msi)\"")
+            .find(body)?.groupValues?.get(1)
+        Log.i("update", "latest is $tag zip=${zipUrl != null} msi=${msiUrl != null}")
+        return ReleaseInfo(tag, name, notes, zipUrl, msiUrl)
     }
 
     /** Minimal JSON string reader: enough for the few fields above. */
@@ -134,8 +143,24 @@ object Updater {
     fun installDir(): File {
         val codeSource = Updater::class.java.protectionDomain?.codeSource?.location
         val jar = codeSource?.let { runCatching { File(it.toURI()) }.getOrNull() }
-        val appDir = jar?.parentFile
-        return appDir?.parentFile ?: AppPaths.baseDir
+        val appDir = jar?.parentFile ?: return AppPaths.baseDir
+        // jpackage puts the jar in app/ on Windows and in lib/app on Linux. The
+        // image root is whichever folder holds runtime/, so look for it instead
+        // of counting levels: the old count was right on Windows and wrong on
+        // Linux, which pointed the updater at lib/.
+        var dir: File? = appDir
+        while (dir != null) {
+            // the image root is the folder with the version marker, or the one
+            // that holds app/, runtime/ and the launcher side by side. lib/ on
+            // Linux also has a runtime/ inside it, so runtime alone is not enough.
+            val versioned = File(dir, "VERSION").isFile
+            val windowsImage = File(dir, "runtime").isDirectory &&
+                File(dir, "app").isDirectory &&
+                File(dir, EXE).isFile
+            if (versioned || windowsImage) return dir
+            dir = dir.parentFile
+        }
+        return appDir.parentFile ?: AppPaths.baseDir
     }
 
     /** Result the .bat leaves behind for the next launch to read. */
@@ -180,6 +205,15 @@ object Updater {
     }
 
     fun stageAndSwap(release: ReleaseInfo, onStage: (String) -> Unit): File {
+        try {
+            return stageAndSwapUnlogged(release, onStage)
+        } catch (error: Throwable) {
+            Log.e("update", "the swap path failed", error)
+            throw error
+        }
+    }
+
+    private fun stageAndSwapUnlogged(release: ReleaseInfo, onStage: (String) -> Unit): File {
         val zipUrl = release.zipUrl ?: throw IOException("this release has no zip attached")
         val install = installDir()
         if (!canWrite(install)) throw InstallNotWritable(install)
@@ -197,21 +231,80 @@ object Updater {
         val work = workDir()
         val zip = File(work, "update-$version.zip")
         onStage("download")
+        Log.i("update", "stage download version=$version")
         download(zipUrl, zip)
         onStage("unpack")
+        Log.i("update", "stage unpack version=$version")
         staging.mkdirs()
         unzip(zip, staging)
         runCatching { zip.delete() }
 
         onStage("check")
+        Log.i("update", "stage check version=$version")
         checkStaged(staging, version)
         File(staging, "VERSION").writeText(version)
 
         onStage("swap")
+        Log.i("update", "stage swap version=$version")
+        if (!AppPaths.isWindows) {
+            // The same two renames the .bat does on Windows, done in process.
+            // Renaming a folder the running app sits in is fine on Linux, and it
+            // is how this path is tested off Windows.
+            if (old.exists()) old.deleteRecursively()
+            if (!install.renameTo(old)) throw IOException("could not move the old folder aside")
+            if (!staging.renameTo(install)) {
+                old.renameTo(install)
+                throw IOException("could not move the new folder into place")
+            }
+            return File(install, "VERSION")
+        }
         val script = writeSwapScript(staging, install, old, version)
         launchSwap(script)
         return script
     }
+
+    /**
+     * The second path, for when the folder swap cannot run at all: install the
+     * per-user MSI from the same release. It replaces the program files only.
+     * Settings, the download list and the chosen download folder live outside
+     * the app folder (%LOCALAPPDATA%\LOADERS-data), so the installer leaves them
+     * alone; that is exactly what moving them out in 0.7.4 was for.
+     */
+    fun installWithInstaller(release: ReleaseInfo, onStage: (String) -> Unit): File {
+        val url = release.msiUrl ?: throw IOException("this release has no installer attached")
+        val work = workDir()
+        val msi = File(work, "LOADERS-${release.version}.msi")
+        onStage("download-installer")
+        download(url, msi)
+        onStage("install")
+        Log.i("update", "stage install with the msi version=${release.version}")
+        val script = File(work, "run-installer.bat")
+        script.writeText(
+            INSTALL_SCRIPT
+                .replace("@MSI@", msi.absolutePath)
+                .replace("@PID@", ProcessHandle.current().pid().toString())
+                .replace("\n", "\r\n")
+        )
+        launchSwap(script)
+        return msi
+    }
+
+    private val INSTALL_SCRIPT = """
+        @echo off
+        setlocal EnableExtensions
+        cd /d "%~dp0"
+        set "MSI=@MSI@"
+        set "PID=@PID@"
+        rem the running app has to be gone before its files can be replaced
+        :waitpid
+        tasklist /FI "PID eq %PID%" /NH /FO CSV 2>nul | findstr /C:",%PID%," >nul
+        if not errorlevel 1 (
+          ping -n 2 127.0.0.1 >nul
+          goto waitpid
+        )
+        msiexec /i "%MSI%" /qb /norestart
+        exit /b 0
+    """.trimIndent()
 
     /** Is the unpacked tree a complete app image of the version we asked for? */
     fun checkStaged(staging: File, version: String) {
@@ -274,6 +367,7 @@ object Updater {
             .replace("@DST@", install.absolutePath)
             .replace("@OLD@", old.absolutePath)
             .replace("@RESULT@", resultFile().absolutePath)
+            .replace("@DATA@", AppPaths.baseDir.absolutePath)
             .replace("@PID@", ProcessHandle.current().pid().toString())
             .replace("@VER@", version)
             .replace("\n", "\r\n")
@@ -296,8 +390,17 @@ object Updater {
         set "DST=@DST@"
         set "OLD=@OLD@"
         set "RESULT=@RESULT@"
+        set "DATA=@DATA@"
         set "PID=@PID@"
         set "VER=@VER@"
+
+        rem 0. a build older than 0.7.4 kept the user's own files inside the app
+        rem    folder. Copy them out before the folder moves, or the swap would
+        rem    take the settings, the download list and the log with it.
+        if not exist "%DATA%" mkdir "%DATA%" >nul 2>&1
+        for %%F in (config.properties library.tsv last-run.log) do (
+          if exist "%DST%\%%F" if not exist "%DATA%\%%F" copy /y "%DST%\%%F" "%DATA%\%%F" >nul 2>&1
+        )
 
         rem 1. the app that started this update has to be gone first
         :waitpid
