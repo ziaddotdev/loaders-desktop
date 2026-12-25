@@ -26,6 +26,12 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v3
 
+      # The repository stores gradlew without its executable bit (Windows never
+      # noticed, it runs gradlew.bat), so set it before anything calls ./gradlew.
+      - name: Make gradlew runnable
+        shell: bash
+        run: chmod +x gradlew
+
       - name: Read the version
         run: |
           VER=$(grep -m1 -oE 'version = "[^"]+"' build.gradle.kts | sed 's/.*"\(.*\)"/\1/')
