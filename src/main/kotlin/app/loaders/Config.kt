@@ -28,18 +28,31 @@ object AppPaths {
 
     /** One-time carry-over from the old layout, which kept user files in the image folder. */
     private fun migrateFromImageFolder(old: File, new: File) {
-        if (old.absolutePath == new.absolutePath || !old.isDirectory) return
-        for (name in listOf("config.properties", "library.tsv", "last-run.log")) {
-            val src = File(old, name)
-            val dst = File(new, name)
-            if (src.isFile && !dst.exists()) runCatching { src.copyTo(dst) }
-        }
-        val oldBin = File(old, "bin")
-        if (oldBin.isDirectory) {
-            val newBin = File(new, "bin").apply { mkdirs() }
-            oldBin.listFiles()?.forEach { file ->
-                val dst = File(newBin, file.name)
-                if (file.isFile && !dst.exists()) runCatching { file.copyTo(dst) }
+        if (old.absolutePath == new.absolutePath) return
+        // The folder the app is installed in, plus any folder an update moved
+        // aside (LOADERS.old-<version>). A build older than 0.7.4 kept the user's
+        // own files inside the app folder, so after an update from one of those
+        // they are in the folder the swap set aside, not in the new one.
+        val sources = buildList {
+            add(old)
+            old.parentFile?.listFiles()
+                ?.filter { it.isDirectory && it.name.startsWith(old.name + ".old-") }
+                ?.sortedByDescending { it.lastModified() }
+                ?.forEach { add(it) }
+        }.filter { it.isDirectory }
+        for (srcDir in sources) {
+            for (name in listOf("config.properties", "library.tsv", "last-run.log")) {
+                val src = File(srcDir, name)
+                val dst = File(new, name)
+                if (src.isFile && !dst.exists()) runCatching { src.copyTo(dst) }
+            }
+            val oldBin = File(srcDir, "bin")
+            if (oldBin.isDirectory) {
+                val newBin = File(new, "bin").apply { mkdirs() }
+                oldBin.listFiles()?.forEach { file ->
+                    val dst = File(newBin, file.name)
+                    if (file.isFile && !dst.exists()) runCatching { file.copyTo(dst) }
+                }
             }
         }
     }

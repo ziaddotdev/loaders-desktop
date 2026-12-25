@@ -11,6 +11,24 @@ object Changelog {
     private class Entry(val en: List<String>, val ar: List<String>)
 
     private val entries: Map<String, Entry> = mapOf(
+        "0.7.5" to Entry(
+            en = listOf(
+                "Every error can be sent from inside the app: one button opens a prefilled issue on the public repo with that error, when it happened, what the app was doing and the last log lines. Copy report does the same without a network.",
+                "A real log file on disk: levelled lines, five files of 2 MB each, kept in the data folder so an update cannot delete it. Support can save it or copy it, and it is scrubbed of your folder and user name before it is written.",
+                "An update installs from inside the app again: the check that rejected every release as incomplete is gone, an older build that kept its settings inside the app folder hands them over before the folder is swapped, and when the folder cannot be replaced the app offers the installer instead.",
+                "Updating from 0.7.2 or 0.7.3 now works from inside the app, with no reinstall by hand.",
+                "A download that is merging, converting or fetching subtitles now shows a moving bar and how long it has been working, instead of a percentage that had already reached the end.",
+                "The update area shows a real loading indicator while it checks and while it downloads.",
+            ),
+            ar = listOf(
+                "أي خطأ بقى ينفع تبعته من جوه التطبيق: زرار واحد بيفتح بلاغ متعبّي على الريبو فيه الخطأ ووقته واللي التطبيق كان بيعمله وآخر سطور اللوج. وزرار «انسخ البلاغ» بيعمل نفس الحاجة من غير نت.",
+                "ملف لوج حقيقي على الديسك: سطور بمستويات، ٥ ملفات × ٢ ميجا، في مجلد البيانات عشان التحديث مايمسحهوش. صفحة الدعم بتحفظه أو تنسخه، وبيتشال منه مسار مجلدك واسم المستخدم قبل ما يتكتب.",
+                "التحديث بقى بيركّب من جوه التطبيق تاني: الفحص اللي كان بيرفض كل إصدار على إنه ناقص اتشال، والنسخة القديمة اللي كانت بتحفظ إعداداتها جوه مجلد التطبيق بتسلّمها قبل ما المجلد يتبدل، ولو المجلد مش قابل للاستبدال التطبيق بيعرض المُثبِّت.",
+                "التحديث من ٠.٧.٢ أو ٠.٧.٣ بقى بيشتغل من جوه التطبيق، من غير ما تعيد التسطيب بإيدك.",
+                "التحميل اللي بيدمج أو بيحوّل أو بينزّل الترجمة بقى بيعرض شريط متحرك وقد إيه وهو شغال، بدل نسبة كانت وصلت لآخرها.",
+                "صفحة التحديث بقت بتعرض مؤشر تحميل حقيقي وهو بيتأكد ووهو بينزّل.",
+            ),
+        ),
         "0.7.4" to Entry(
             en = listOf(
                 "An update now checks what an app image really holds, so it installs instead of stopping on a file no build makes.",

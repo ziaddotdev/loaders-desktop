@@ -7,10 +7,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +37,38 @@ import app.loaders.updates.Releases
 import app.loaders.updates.Updater
 
 private enum class CheckState { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, DOWNLOADING, READY, FAILED }
+
+/**
+ * Plain words for the user, the exact message for the log. A raw exception text
+ * in a red line tells the user nothing, and he cannot send it back either.
+ */
+private fun failText(error: Throwable, s: UiStrings): String {
+    app.loaders.Log.e("update", "the update did not apply", error)
+    val text = error.message.orEmpty()
+    return when {
+        error is app.loaders.updates.InstallNotWritable -> s.updateNotWritable
+        text.contains("no bundled runtime", ignoreCase = true) -> s.updateNeedsInstaller
+        text.startsWith("the update has no") -> s.updateNeedsInstaller
+        text.startsWith("could not move") -> s.updateNeedsInstaller
+        text.contains("no installer attached", ignoreCase = true) -> s.updateNeedsInstaller
+        text.isBlank() -> s.updatesFailed
+        else -> text
+    }
+}
+
+/** A line of text with the real Material 3 loading indicator beside it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Working(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        LoadingIndicator(
+            modifier = Modifier.size(16.dp),
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Spacer(Modifier.width(Space.sm))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 /**
  * The entry for one version, from the changelog written when that version
@@ -101,10 +138,31 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                         }
                     }
                     CheckState.UP_TO_DATE -> Text(s.updatesUpToDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CheckState.CHECKING -> Text(s.updatesChecking, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CheckState.DOWNLOADING -> Text(s.updatesDownloading, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CheckState.CHECKING -> Working(s.updatesChecking)
+                    CheckState.DOWNLOADING -> Working(s.updatesDownloading)
                     CheckState.READY -> Text(s.updatesReady, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                    CheckState.FAILED -> Text(message.ifBlank { s.updatesFailed }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    CheckState.FAILED -> {
+                        Text(message.ifBlank { s.updatesFailed }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        var reported by remember { mutableStateOf(false) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                val text = app.loaders.ErrorReport.open(message.ifBlank { s.updatesFailed }, "update install")
+                                val sel = java.awt.datatransfer.StringSelection(text)
+                                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
+                                reported = true
+                            }) {
+                                Text(s.reportError, color = MaterialTheme.colorScheme.secondary)
+                            }
+                            TextButton(onClick = {
+                                val text = app.loaders.ErrorReport.body(message.ifBlank { s.updatesFailed }, "update install")
+                                val sel = java.awt.datatransfer.StringSelection(text)
+                                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
+                                reported = true
+                            }) {
+                                Text(if (reported) s.reportCopied else s.reportCopy, color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
                     CheckState.IDLE -> Text(s.updatesHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (check != CheckState.AVAILABLE) {
@@ -113,6 +171,34 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                 Spacer(Modifier.height(Space.md))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
+                    if (check == CheckState.FAILED && release?.msiUrl != null && app.loaders.AppPaths.isWindows) {
+                        val info = release
+                        OutlinedButton(
+                            onClick = {
+                                if (info == null) return@OutlinedButton
+                                check = CheckState.DOWNLOADING
+                                Thread {
+                                    runCatching { Updater.installWithInstaller(info) { } }
+                                        .onSuccess {
+                                            check = CheckState.READY
+                                            message = ""
+                                            Thread {
+                                                Thread.sleep(800)
+                                                kotlin.system.exitProcess(0)
+                                            }.apply { isDaemon = true }.start()
+                                        }
+                                        .onFailure { error ->
+                                            check = CheckState.FAILED
+                                            message = failText(error, s)
+                                        }
+                                }.apply { isDaemon = true }.start()
+                            },
+                            shape = PillShape,
+                        ) {
+                            Text(s.updatesUseInstaller)
+                        }
+                        Spacer(Modifier.width(Space.sm))
+                    }
                     Button(
                         onClick = {
                             when (check) {
@@ -149,11 +235,7 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                                             }
                                             .onFailure { error ->
                                                 check = CheckState.FAILED
-                                                message = if (error is app.loaders.updates.InstallNotWritable) {
-                                                    s.updateNotWritable
-                                                } else {
-                                                    error.message ?: s.updatesFailed
-                                                }
+                                                message = failText(error, s)
                                             }
                                     }.apply { isDaemon = true }.start()
                                 }
@@ -167,11 +249,7 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                                             }
                                             .onFailure { error ->
                                                 check = CheckState.FAILED
-                                                message = if (error is app.loaders.updates.InstallNotWritable) {
-                                                    s.updateNotWritable
-                                                } else {
-                                                    error.message ?: s.updatesFailed
-                                                }
+                                                message = failText(error, s)
                                             }
                                     }.apply { isDaemon = true }.start()
                                 }
