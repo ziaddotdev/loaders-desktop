@@ -73,7 +73,7 @@ object CrashGuard {
             "The app stopped because of an unexpected error. The details are in the file below; copy the path and send it with a report."
         }
         val copyLabel = if (arabic) "انسخ المسار" else "Copy path"
-        val closeLabel = if (arabic) "إغلاق" else "Close"
+        val closeLabel = if (arabic) "اقفل" else "Close"
 
         val show = Runnable {
             val field = JTextField(path).apply {

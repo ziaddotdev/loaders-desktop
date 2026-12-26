@@ -143,6 +143,17 @@ private fun runMain(args: Array<String>) {
         cliProbe(args)
         return
     }
+    if (args.isNotEmpty() && args[0] == "--cli-report") {
+        // Sends one report through the same path the Support screen uses, so the
+        // relay can be checked from a terminal: --cli-report "what happened"
+        val text = args.getOrNull(1) ?: "manual"
+        val result = app.loaders.ErrorReport.submit(text, "cli", "report from --cli-report")
+        println(
+            if (result.isSuccess) "OK " + result.getOrNull()
+            else "FAILED " + (result.exceptionOrNull()?.message ?: "unknown")
+        )
+        return
+    }
 
     // A previous update may have left a staging or an old copy next to the app.
     app.loaders.updates.Updater.cleanLeftovers()

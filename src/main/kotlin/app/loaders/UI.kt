@@ -270,7 +270,7 @@ private fun FormatPanel(state: AppState, s: Strings) {
             if (state.formatsLoading.value) {
                 Text(s.formatsLoading, color = Gold, fontSize = 11.sp)
             } else if (state.formats.isNotEmpty()) {
-                Text("${state.formats.size} ${s.formatsCount}", color = TextDim, fontSize = 11.sp)
+                Text(formatCount(state.formats.size, state.lang.value), color = TextDim, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -488,7 +488,7 @@ private fun PlaylistPanel(state: AppState, s: Strings, info: PlaylistInfo, modif
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.playlistTitle, color = Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(8.dp))
-                Text("${info.items.size} ${s.itemsSuffix}", color = TextDim, fontSize = 12.sp)
+                Text(videoCount(info.items.size, state.lang.value), color = TextDim, fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { state.setAllSelected(true) }) {
                     Text(s.selectAll, color = Gold, fontSize = 12.sp)
