@@ -11,6 +11,20 @@ object Changelog {
     private class Entry(val en: List<String>, val ar: List<String>)
 
     private val entries: Map<String, Entry> = mapOf(
+        "0.7.6" to Entry(
+            en = listOf(
+                "Reporting a problem goes to LOADERS' own relay now, not a Google form. One button sends it, and it arrives as an issue on the public repo without you needing a GitHub account. Links, paths and names are stripped out of the technical part before it leaves, and nothing else about you is sent.",
+                "The same report button is in Support and on the banner that appears when an update fails, so an error can be sent from wherever you meet it.",
+                "Arabic is one voice across the whole app: the buttons carry the Egyptian verb for downloading, one noun names the idea everywhere, the formal words that had crept in are gone, and counts now read correctly instead of one fixed noun glued to any number.",
+                "Smaller fixes: the support screen no longer says the report goes to the Android form, the privacy line says plainly that a report is published publicly, and the time-left and subtitle labels read properly.",
+            ),
+            ar = listOf(
+                "الإبلاغ عن مشكلة بقى رايح لسيرفر لودرز نفسه بدل جوجل فورم: زرار واحد بيبعته، وبيوصل كبلاغ على الريبو العام من غير ما تحتاج حساب GitHub. اللينكات والمسارات والأسماء بتتشال من الجزء التقني قبل ما يتبعت، ومفيش أي حاجة تانية عنك بتبعت.",
+                "نفس زرار الإبلاغ موجود في صفحة الدعم وعلى البانر اللي بيظهر لما التحديث يفشل، فالخطأ ينفع يتبعت من المكان اللي شفته فيه.",
+                "العربي بقى بصوت واحد في التطبيق كله: «نزّل» على الأزرار، و«التحميل» للمفهوم نفسه، و«جرّب تاني» و«اقفل» بدل الكلمات الفصحى القديمة، والأعداد بقت مظبوطة (3 فيديوهات، 4 صيغ) بدل اسم ثابت ملزوق على أي رقم.",
+                "تصليحات صغيرة: صفحة الدعم مبقتش تقول إن البلاغ بيروح فورم أندرويد، وسطر الخصوصية بيقول بصراحة إن البلاغ بينشر للعامة، و«الوقت الباقي» و«مع الترجمة» بقوا أوضح.",
+            ),
+        ),
         "0.7.5" to Entry(
             en = listOf(
                 "Every error can be sent from inside the app: one button opens a prefilled issue on the public repo with that error, when it happened, what the app was doing and the last log lines. Copy report does the same without a network.",

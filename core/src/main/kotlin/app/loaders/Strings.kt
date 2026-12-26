@@ -47,7 +47,6 @@ class Strings(
     val toolsNotReady: String,
     val subsDone: String,
     val subsNone: String,
-    val itemsSuffix: String,
     val phaseMerge: String,
     val phaseConvert: String,
     val phaseAudio: String,
@@ -65,7 +64,6 @@ class Strings(
     val formatVideo: String,
     val formatAudio: String,
     val formatsLoading: String,
-    val formatsCount: String,
     val updateOk: String,
     val updateFailed: String,
     val updateBusy: String,
@@ -86,7 +84,7 @@ fun strings(lang: Lang): Strings = when (lang) {
         urlLabel = "لينك الفيديو أو القايمة",
         urlHint = "https://www.youtube.com/watch?v=...",
         qualityLabel = "الجودة",
-        download = "تحميل",
+        download = "نزّل",
         activeTitle = "شغّال دلوقتي",
         doneTitle = "خلصت",
         noActive = "مفيش تحميل شغّال",
@@ -96,12 +94,12 @@ fun strings(lang: Lang): Strings = when (lang) {
         openFolder = "فتح المجلد",
         openFile = "فتح الملف",
         cancel = "إلغاء",
-        retry = "إعادة",
+        retry = "جرّب تاني",
         langButton = "EN",
         toolsFetching = "بنجهّز أدوات التحميل أول مرة (yt-dlp و ffmpeg)",
         toolsFailed = "مش قادر أجهّز أدوات التحميل",
-        toolsHint = "التنزيل بيتم من GitHub مباشرة، من غير أي إرسال بيانات عنك.",
-        invalidUrl = "اللينك مش صحيح",
+        toolsHint = "التحميل بيتم من GitHub مباشرة، من غير أي إرسال بيانات عنك.",
+        invalidUrl = "اللينك مش مظبوط، لازم يبدأ بـ http أو https",
         statusQueued = "في الانتظار",
         statusDownloading = "بينزل",
         statusMerging = "بيركّب الصوت والصورة",
@@ -110,24 +108,23 @@ fun strings(lang: Lang): Strings = when (lang) {
         statusFailed = "فشل",
         statusCancelled = "اتلغى",
         speedLabel = "السرعة",
-        etaLabel = "الباقي",
+        etaLabel = "الوقت الباقي",
         pickFolder = "اختار مجلد التحميل",
         preparing = "بنجهّز...",
         offlineNote = "محتاج نت أول مرة عشان يجيب yt-dlp و ffmpeg.",
         subtitlesLabel = "نزّل الترجمة مع الفيديو",
         probing = "بقرا اللينك...",
         playlistTitle = "القايمة",
-        playlistHint = "اختار اللي عايز تنزله",
+        playlistHint = "اختار اللي عايز تنزّله",
         selectAll = "اختار الكل",
         clearAll = "شيل الكل",
-        downloadSelected = "حمّل المختار",
-        close = "إغلاق",
+        downloadSelected = "نزّل المختار",
+        close = "اقفل",
         noSelection = "مختارش ولا حاجة",
         toolsNotReady = "الأدوات لسه بتتجهّز، جرّب تاني بعد شوية",
         subsDone = "مع الترجمة",
         subsNone = "من غير ترجمة",
-        itemsSuffix = "فيديو",
-        phaseMerge = "بيدمج الصوت مع الصورة",
+        phaseMerge = "بيركّب الصوت والصورة",
         phaseConvert = "بيحوّل الصيغة",
         phaseAudio = "بيحوّل لصوت",
         phaseMetadata = "بيضيف البيانات",
@@ -137,21 +134,20 @@ fun strings(lang: Lang): Strings = when (lang) {
         confirmDeleteBody = "الملف هيتشال من الجهاز مش من القايمة بس.",
         confirmCancelTitle = "توقف التحميل؟",
         confirmCancelBody = "التحميل هيقف واللي اتنزّل لحد دلوقتي هيضيع.",
-        confirmDelete = "احذف",
-        confirmCancel = "أوقف",
+        confirmDelete = "امسح",
+        confirmCancel = "وقّف",
         phaseWorking = "لسه شغال",
         keepIt = "سيبها",
         formatVideo = "فيديو",
         formatAudio = "صوت",
         formatsLoading = "بيقرأ الصيغ...",
-        formatsCount = "صيغة",
         updateOk = "التحديث اتركب، إنت على النسخة الجديدة",
         updateFailed = "التحديث مانش، لسه شغال على النسخة القديمة",
         updateBusy = "كانت فيه نسخة تانية من التطبيق مفتوحة، فالتحديث مكملش",
         updateRolledBack = "النسخة الجديدة مقلعتش، فالنسخة القديمة رجعت واشتغلت تاني",
-        updateAdvice = "انقل مجلد التطبيق لمكان تقدر تكتب فيه (زي مجلد المستخدم أو Downloads) وجرب تاني، أو قفل النسخ التانية.",
+        updateAdvice = "انقل مجلد التطبيق لمكان تقدر تكتب فيه (زي مجلد المستخدم أو Downloads) وجرّب تاني، أو اقفل النسخ التانية.",
         updateNotWritable = "مجلد التطبيق مش قابل للكتابة، فمش هقدر أستبدل الملفات. انقله لمكان تقدر تكتب فيه الأول.",
-        dismiss = "قفل",
+        dismiss = "اقفل",
         problemNoSpace = "مفيش مساحة كفاية في المكان ده ({folder}). فضّي شوية مساحة أو اختار مجلد تاني.",
         problemNotWritable = "مش قادر أكتب في المجلد ده ({folder}). اختار مجلد تاني أو صلّح صلاحياته.",
         problemUnknown = "التحميل وقف بخطأ مش معروف. التفاصيل اتسجلت في الملف: {path}",
@@ -173,12 +169,12 @@ fun strings(lang: Lang): Strings = when (lang) {
         openFolder = "Open folder",
         openFile = "Open file",
         cancel = "Cancel",
-        retry = "Retry",
+        retry = "Try again",
         langButton = "ع",
         toolsFetching = "Setting up the download tools for the first time (yt-dlp and ffmpeg)",
         toolsFailed = "Could not set up the download tools",
         toolsHint = "Downloaded straight from GitHub. No data about you is sent anywhere.",
-        invalidUrl = "That link doesn't look right",
+        invalidUrl = "That link doesn't look right. It has to start with http or https",
         statusQueued = "Queued",
         statusDownloading = "Downloading",
         statusMerging = "Merging audio and video",
@@ -187,7 +183,7 @@ fun strings(lang: Lang): Strings = when (lang) {
         statusFailed = "Failed",
         statusCancelled = "Cancelled",
         speedLabel = "Speed",
-        etaLabel = "ETA",
+        etaLabel = "Time left",
         pickFolder = "Choose download folder",
         preparing = "Preparing...",
         offlineNote = "Needs internet once, to fetch yt-dlp and ffmpeg.",
@@ -203,7 +199,6 @@ fun strings(lang: Lang): Strings = when (lang) {
         toolsNotReady = "The tools are still being set up, try again in a moment",
         subsDone = "with subtitles",
         subsNone = "no subtitles",
-        itemsSuffix = "videos",
         phaseMerge = "Merging audio and video",
         phaseConvert = "Converting the format",
         phaseAudio = "Extracting the audio",
@@ -221,7 +216,6 @@ fun strings(lang: Lang): Strings = when (lang) {
         formatVideo = "Video",
         formatAudio = "Audio",
         formatsLoading = "Reading formats...",
-        formatsCount = "formats",
         updateOk = "Update installed, you are on the new version",
         updateFailed = "The update did not apply, you are still on the old version",
         updateBusy = "Another copy of the app was open, so the update stopped",
@@ -236,3 +230,31 @@ fun strings(lang: Lang): Strings = when (lang) {
         spaceLeft = "Only {mb} MB left in {folder}. A download may not fit, so free some space or choose another folder.",
     )
 }
+
+/**
+ * A count and its noun, in the form the language wants.
+ *
+ * Arabic changes the noun with the number: singular for one, dual for two, the
+ * plural for three to ten, and back to the singular above ten. Gluing a fixed
+ * word to a number gave "5 فيديو" and "5 صيغة", which is simply wrong Arabic.
+ */
+private fun counted(count: Int, lang: Lang, en: String, arOne: String, arTwo: String, arFew: String, arMany: String): String {
+    val word = when (lang) {
+        Lang.EN -> if (count == 1) en else en + "s"
+        Lang.AR -> when {
+            count == 1 -> arOne
+            count == 2 -> arTwo
+            count in 3..10 -> arFew
+            else -> arMany
+        }
+    }
+    return "$count $word"
+}
+
+/** "3 فيديوهات" / "3 videos". */
+fun videoCount(count: Int, lang: Lang): String =
+    counted(count, lang, "video", "فيديو", "فيديوهين", "فيديوهات", "فيديو")
+
+/** "4 صيغ" / "4 formats". */
+fun formatCount(count: Int, lang: Lang): String =
+    counted(count, lang, "format", "صيغة", "صيغتين", "صيغ", "صيغة")
