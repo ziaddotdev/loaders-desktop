@@ -22,6 +22,16 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v3
 
+      - name: Check the app version matches the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path src/main/kotlin/app/loaders/updates/Updates.kt -Pattern 'APP_VERSION = "(.+)"').Matches[0].Groups[1].Value
+          $b = (Select-String -Path build.gradle.kts -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          Write-Host "APP_VERSION=$v build.gradle=$b tag=$env:GITHUB_REF_NAME"
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "APP_VERSION $v does not match tag $env:GITHUB_REF_NAME: the app would report the wrong version" }
+          if ($b -ne $v) { throw "build.gradle.kts says $b, APP_VERSION says $v" }
+
       - name: Run the unit tests
         shell: pwsh
         run: .\gradlew.bat --no-daemon --stacktrace test
