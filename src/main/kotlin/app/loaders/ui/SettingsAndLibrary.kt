@@ -109,6 +109,7 @@ class UiStrings(
     val enginesFfmpeg: String,
     val aboutTitle: String,
     val aboutCraftedBy: String,
+    val aboutCraftedByEnglish: String,
     val aboutVersion: String,
     val aboutPrivacy: String,
     val aboutPrivacyBody: String,
@@ -235,6 +236,7 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     enginesFfmpeg = "ffmpeg",
     aboutTitle = "عن التطبيق",
     aboutCraftedBy = "صنع بكل حب بواسطة زياد يحيى",
+    aboutCraftedByEnglish = "Made with love by Ziad Yahya",
     aboutVersion = "الإصدار",
     aboutPrivacy = "الخصوصية",
     aboutPrivacyBody = "مفيش تتبّع ولا إحصائيات ولا حسابات. الإنترنت بيستخدم في تحميل الأدوات والفيديوهات اللي بتطلبها بس.",
@@ -358,7 +360,8 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     enginesYtDlp = "yt-dlp",
     enginesFfmpeg = "ffmpeg",
     aboutTitle = "About",
-    aboutCraftedBy = "Crafted with love by Ziad Yahya",
+    aboutCraftedBy = "Made with love by Ziad Yahya",
+    aboutCraftedByEnglish = "Made with love by Ziad Yahya",
     aboutVersion = "Version",
     aboutPrivacy = "Privacy",
     aboutPrivacyBody = "No tracking, no analytics, no accounts. The network is used only to fetch the tools and the videos you ask for.",
@@ -746,12 +749,24 @@ private fun AboutPage(state: AppState, s: UiStrings) {
                         tint = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.size(16.dp),
                     )
-                    Text(
-                        s.aboutCraftedBy,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            s.aboutCraftedBy,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        // The signature reads the same on both platforms: the Arabic line and the
+                        // English line both belong here, and the English one is skipped when it
+                        // would only repeat the localized line.
+                        if (s.aboutCraftedByEnglish != s.aboutCraftedBy) {
+                            Text(
+                                s.aboutCraftedByEnglish,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            )
+                        }
+                    }
                 }
             }
         }
