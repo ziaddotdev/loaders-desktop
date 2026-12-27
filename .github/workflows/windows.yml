@@ -22,6 +22,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v3
 
+      - name: Run the unit tests
+        shell: pwsh
+        run: .\gradlew.bat --no-daemon --stacktrace test
+
       - name: Build the Windows app image
         shell: pwsh
         run: .\gradlew.bat --no-daemon --stacktrace createDistributable

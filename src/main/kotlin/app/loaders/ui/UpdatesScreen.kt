@@ -144,13 +144,18 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                     CheckState.READY -> Text(s.updatesReady, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                     CheckState.FAILED -> {
                         Text(message.ifBlank { s.updatesFailed }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        var reported by remember { mutableStateOf(false) }
+                        var copied by remember { mutableStateOf(false) }
+                        var reportStatus by remember { mutableStateOf("") }
+                        var reportFailed by remember { mutableStateOf(false) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = {
-                                val text = app.loaders.ErrorReport.open(message.ifBlank { s.updatesFailed }, "update install")
-                                val sel = java.awt.datatransfer.StringSelection(text)
+                                val attempt = app.loaders.ErrorReport.open(message.ifBlank { s.updatesFailed }, "update install")
+                                // Copied either way: when the relay did not take it, this is
+                                // the only copy of the report the person has left.
+                                val sel = java.awt.datatransfer.StringSelection(attempt.text)
                                 java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
-                                reported = true
+                                reportFailed = attempt.failure != null
+                                reportStatus = attempt.failure?.let { reportFailureText(s, it) } ?: s.supportSent
                             }) {
                                 Text(s.reportError, color = MaterialTheme.colorScheme.secondary)
                             }
@@ -158,10 +163,17 @@ fun UpdatesPage(state: AppState, s: UiStrings) {
                                 val text = app.loaders.ErrorReport.body(message.ifBlank { s.updatesFailed }, "update install")
                                 val sel = java.awt.datatransfer.StringSelection(text)
                                 java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
-                                reported = true
+                                copied = true
                             }) {
-                                Text(if (reported) s.reportCopied else s.reportCopy, color = MaterialTheme.colorScheme.secondary)
+                                Text(if (copied) s.reportCopied else s.reportCopy, color = MaterialTheme.colorScheme.secondary)
                             }
+                        }
+                        if (reportStatus.isNotBlank()) {
+                            Text(
+                                reportStatus,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (reportFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                     CheckState.IDLE -> Text(s.updatesHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

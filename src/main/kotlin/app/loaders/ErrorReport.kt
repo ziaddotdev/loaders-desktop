@@ -12,6 +12,22 @@ import java.time.format.DateTimeFormatter
 enum class ReportTarget { WORKER, GITHUB_ISSUE, EMAIL, CLIPBOARD }
 
 /**
+ * Why a report did not reach the relay.
+ *
+ * [status] is the HTTP code the relay answered with, or null when the request
+ * never got an answer at all (offline, DNS, timeout). [reason] is the relay's own
+ * sentence from the JSON body, or the network error's message, so the screen can
+ * say what actually went wrong instead of a generic line.
+ */
+class ReportFailure(val status: Int?, val reason: String) : Exception(reason) {
+    /** The relay asks a reporter to wait when it has seen too many from one network. */
+    val rateLimited: Boolean get() = status == 429
+}
+
+/** What one attempt produced: the text for the clipboard either way, and the failure when the relay did not take it. */
+data class ReportAttempt(val text: String, val failure: ReportFailure?)
+
+/**
  * One report, sent to the bug-report relay.
  *
  * The relay is a Cloudflare Worker that turns the JSON below into an issue in the
@@ -51,9 +67,14 @@ object ErrorReport {
     private const val LOG_LINES = 40
 
     /** What the report looks like when it is copied to the clipboard instead of sent. */
-    fun body(errorText: String, operation: String, description: String = ""): String {
+    fun body(
+        errorText: String,
+        operation: String,
+        description: String = "",
+        includeLog: Boolean = true,
+    ): String {
         val whenText = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-        val tail = Log.text().lines().takeLast(LOG_LINES).joinToString("\n")
+        val tail = if (includeLog) Log.text().lines().takeLast(LOG_LINES).joinToString("\n") else ""
         return buildString {
             if (description.isNotBlank()) {
                 append(Log.scrub(description.trim())).append("\n\n---\n\n")
@@ -66,8 +87,10 @@ object ErrorReport {
             append(" on ").append(System.getProperty("os.name"))
             append(' ').append(System.getProperty("os.version"))
             append(" (").append(System.getProperty("os.arch")).append(")\n\n")
-            append("**Last log lines**\n\n")
-            append("```\n").append(tail).append("\n```\n")
+            if (includeLog) {
+                append("**Last log lines**\n\n")
+                append("```\n").append(tail).append("\n```\n")
+            }
         }
     }
 
@@ -86,14 +109,32 @@ object ErrorReport {
 
     /**
      * Posts one report. Blocking: call it off the UI thread.
-     * Returns the issue address the relay filed, or the reason it could not.
+     * Returns the issue address the relay filed, or a [ReportFailure] saying why not.
+     *
+     * [url] is the relay's endpoint; the tests point it at a server of their own.
      */
     fun submit(
         errorText: String,
         operation: String,
         description: String = "",
         includeLog: Boolean = true,
-    ): Result<String> = runCatching {
+        url: String = WORKER_URL + REPORT_PATH,
+    ): Result<String> = try {
+        Result.success(post(errorText, operation, description, includeLog, url))
+    } catch (failure: ReportFailure) {
+        Result.failure(failure)
+    } catch (problem: Throwable) {
+        // No answer at all: offline, DNS, a refused connection, the timeout above.
+        Result.failure(ReportFailure(null, problem.message ?: problem.javaClass.simpleName))
+    }
+
+    private fun post(
+        errorText: String,
+        operation: String,
+        description: String,
+        includeLog: Boolean,
+        url: String,
+    ): String {
         // The person's words first, then a separator, then the technical part:
         // the relay puts error_message into a public issue, so it is the only
         // place their text can live.
@@ -123,7 +164,7 @@ object ErrorReport {
             .followRedirects(HttpClient.Redirect.NORMAL)
             .connectTimeout(java.time.Duration.ofSeconds(10))
             .build()
-        val request = HttpRequest.newBuilder(URI.create(WORKER_URL + REPORT_PATH))
+        val request = HttpRequest.newBuilder(URI.create(url))
             .timeout(java.time.Duration.ofSeconds(TIMEOUT_SECONDS))
             .header("Content-Type", "application/json; charset=utf-8")
             .header("User-Agent", "LOADERS-desktop")
@@ -132,19 +173,24 @@ object ErrorReport {
         val response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
         val text = response.body().orEmpty()
         if (response.statusCode() !in 200..299) {
+            // The relay answers every failure with {"ok":false,"error":...,"message":...}.
+            // Its own sentence is the one the person can act on, so it is what the
+            // screen shows; the code alone is the fallback.
             val why = Regex("\"message\"\\s*:\\s*\"([^\"]*)\"").find(text)?.groupValues?.get(1)
-            error("HTTP " + response.statusCode() + (if (why != null) ": " + why else ""))
+            throw ReportFailure(response.statusCode(), why?.takeIf { it.isNotBlank() } ?: ("HTTP " + response.statusCode()))
         }
         Log.i("report", "report accepted by the relay: HTTP " + response.statusCode())
-        Regex("\"url\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
+        return Regex("\"url\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
     }
 
-    /** The update banner's button: send it, and hand back the text for the clipboard. */
-    fun open(errorText: String, operation: String): String {
+    /** The update banner's button: send it, and hand back the text for the clipboard and how it went. */
+    fun open(errorText: String, operation: String, url: String = WORKER_URL + REPORT_PATH): ReportAttempt {
         val text = body(errorText, operation)
-        submit(errorText, operation, includeLog = true)
-            .onFailure { Log.w("report", "could not send: " + (it.message ?: it.javaClass.simpleName)) }
-        return text
+        val failure = submit(errorText, operation, includeLog = true, url = url).exceptionOrNull()
+        val report = failure as? ReportFailure
+            ?: failure?.let { ReportFailure(null, it.message ?: it.javaClass.simpleName) }
+        if (report != null) Log.w("report", "could not send: " + report.reason)
+        return ReportAttempt(text, report)
     }
 
     private fun jsonEscape(value: String): String {
