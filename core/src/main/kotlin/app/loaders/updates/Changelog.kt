@@ -11,6 +11,18 @@ object Changelog {
     private class Entry(val en: List<String>, val ar: List<String>)
 
     private val entries: Map<String, Entry> = mapOf(
+        "0.7.7" to Entry(
+            en = listOf(
+                "A report that does not go out now says why: the relay's own reason, or that it asked to wait a moment when it has seen too many reports from one network, instead of one generic sentence.",
+                "When a report fails, the whole report is copied to the clipboard and the screen says so, in Support and on the banner that appears when an update fails. Nothing the person typed is lost when the relay cannot be reached.",
+                "About signs the app the way the Android build does: صنع بكل حب بواسطة زياد يحيى with Made with love by Ziad Yahya underneath it, in the same pill at the bottom of the screen.",
+            ),
+            ar = listOf(
+                "البلاغ اللي مابيتبعتش بقى يقول السبب: سبب السيرفر نفسه، أو إنه طلب استنى شوية لما يكون شاف بلاغات كتير من نفس الشبكة، بدل جملة عامة واحدة.",
+                "لما الإرسال يفشل، البلاغ كله بيتنسخ للكليبورد والشاشة بتقول كده، في صفحة الدعم وعلى بانر فشل التحديث. اللي كتبه المستخدم مش بيضيع لما السيرفر مايتوصلش.",
+                "صفحة عن التطبيق بقت بتوقّع زي نسخة الأندرويد: «صنع بكل حب بواسطة زياد يحيى» وتحتها «Made with love by Ziad Yahya»، في نفس الشكل تحت آخر الصفحة.",
+            ),
+        ),
         "0.7.6" to Entry(
             en = listOf(
                 "Reporting a problem goes to LOADERS' own relay now, not a Google form. One button sends it, and it arrives as an issue on the public repo without you needing a GitHub account. Links, paths and names are stripped out of the technical part before it leaves, and nothing else about you is sent.",

@@ -29,6 +29,14 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
     implementation("org.jetbrains.skiko:skiko-awt-runtime-linux-x64:$skikoVersion")
     implementation("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:$skikoVersion")
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    testLogging { events("passed", "failed", "skipped") }
 }
 
 compose.desktop {

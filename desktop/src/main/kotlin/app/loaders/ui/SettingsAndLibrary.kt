@@ -1,6 +1,7 @@
 package app.loaders.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
@@ -54,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.loaders.AppState
@@ -105,6 +108,8 @@ class UiStrings(
     val enginesYtDlp: String,
     val enginesFfmpeg: String,
     val aboutTitle: String,
+    val aboutCraftedBy: String,
+    val aboutCraftedByEnglish: String,
     val aboutVersion: String,
     val aboutPrivacy: String,
     val aboutPrivacyBody: String,
@@ -138,7 +143,8 @@ class UiStrings(
     val supportDiagnosticsDesc: String,
     val supportSend: String,
     val supportSent: String,
-    val supportFailed: String,
+    val reportNotSent: String,
+    val reportWait: String,
     val supportNeedDescription: String,
     val supportPrivacy: String,
     val supportLogTitle: String,
@@ -229,6 +235,8 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     enginesYtDlp = "yt-dlp",
     enginesFfmpeg = "ffmpeg",
     aboutTitle = "عن التطبيق",
+    aboutCraftedBy = "صنع بكل حب بواسطة زياد يحيى",
+    aboutCraftedByEnglish = "Made with love by Ziad Yahya",
     aboutVersion = "الإصدار",
     aboutPrivacy = "الخصوصية",
     aboutPrivacyBody = "مفيش تتبّع ولا إحصائيات ولا حسابات. الإنترنت بيستخدم في تحميل الأدوات والفيديوهات اللي بتطلبها بس.",
@@ -262,7 +270,8 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     supportDiagnosticsDesc = "إصدار التطبيق والنظام وملخص منضّف للخطأ، من غير أي روابط أو مسارات أو أسماء",
     supportSend = "إرسال",
     supportSent = "اتبعتت، شكرًا",
-    supportFailed = "مش قادر أبعت دلوقتي، جرّب تاني",
+    reportNotSent = "البلاغ ماتبعتش ({why}). النص متنسخ، ابعتلي بيه",
+    reportWait = "البلاغ ماتبعتش (السيرفر قال استنى شوية). النص متنسخ، ابعتلي بيه",
     supportNeedDescription = "اكتب وصف المشكلة الأول",
     supportPrivacy = "مفيش تتبّع. اللي بيتبعت هو اللي مكتوب فوق بس، والبلاغ بينشر في صفحة مشاكل التطبيق العامة، فمتحطش فيه حاجة خاصة زي رقمك أو إيميلك.",
     supportLogTitle = "سجل التشغيل",
@@ -351,6 +360,8 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     enginesYtDlp = "yt-dlp",
     enginesFfmpeg = "ffmpeg",
     aboutTitle = "About",
+    aboutCraftedBy = "Made with love by Ziad Yahya",
+    aboutCraftedByEnglish = "Made with love by Ziad Yahya",
     aboutVersion = "Version",
     aboutPrivacy = "Privacy",
     aboutPrivacyBody = "No tracking, no analytics, no accounts. The network is used only to fetch the tools and the videos you ask for.",
@@ -384,7 +395,8 @@ fun uiStrings(ar: Boolean): UiStrings = if (ar) UiStrings(
     supportDiagnosticsDesc = "App version, OS, and a cleaned-up error summary. No links, paths or names",
     supportSend = "Send",
     supportSent = "Sent, thank you",
-    supportFailed = "Could not send right now, try again",
+    reportNotSent = "The report was not sent ({why}). The text is copied, send it to me",
+    reportWait = "The report was not sent (the server asked to wait a bit). The text is copied, send it to me",
     supportNeedDescription = "Write the description first",
     supportPrivacy = "No tracking. Only what you see above is sent, and the report is posted in the app's public issue tracker, so do not put anything private in it.",
     supportLogTitle = "Activity log",
@@ -716,6 +728,46 @@ private fun AboutPage(state: AppState, s: UiStrings) {
                 Text(s.aboutPrivacy, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(Space.xxs))
                 Text(s.aboutPrivacyBody, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        // The same pill the Android build carries, so the two apps sign off alike.
+        Spacer(Modifier.height(Space.md))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Surface(
+                shape = PillShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Favorite,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            s.aboutCraftedBy,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        // The signature reads the same on both platforms: the Arabic line and the
+                        // English line both belong here, and the English one is skipped when it
+                        // would only repeat the localized line.
+                        if (s.aboutCraftedByEnglish != s.aboutCraftedBy) {
+                            Text(
+                                s.aboutCraftedByEnglish,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

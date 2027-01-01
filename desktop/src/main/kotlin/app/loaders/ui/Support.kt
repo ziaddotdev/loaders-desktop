@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.loaders.AppPaths
 import app.loaders.AppState
 import app.loaders.ErrorReport
+import app.loaders.ReportFailure
 
 /** Strips links, paths, titles and anything personal; keeps the error kind and stage. */
 object Redactor {
@@ -57,11 +57,21 @@ object Redactor {
     }
 }
 
+/**
+ * The line the person reads when a report did not reach the relay: the relay's
+ * own reason, or that it asked to wait when it has seen too many reports from
+ * one network. The text itself is copied to the clipboard next to this line.
+ */
+fun reportFailureText(s: UiStrings, failure: ReportFailure): String =
+    if (failure.rateLimited) s.reportWait
+    else s.reportNotSent.replace("{why}", failure.reason.lineSequence().first().take(120))
+
 @Composable
 fun SupportScreen(state: AppState, s: UiStrings) {
     var description by remember { mutableStateOf("") }
     var includeDiagnostics by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("") }
+    var statusIsError by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
 
     val version = app.loaders.updates.APP_VERSION
@@ -113,26 +123,36 @@ fun SupportScreen(state: AppState, s: UiStrings) {
             Spacer(Modifier.height(Space.md))
             Row {
                 Spacer(Modifier.weight(1f))
-                if (status.isNotBlank()) {
-                    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(Space.md))
-                }
                 Button(
                     onClick = {
                         if (description.isBlank()) {
                             status = s.supportNeedDescription
+                            statusIsError = true
                             return@Button
                         }
                         sending = true
                         status = ""
+                        statusIsError = false
                         Thread {
+                            val errorText = if (includeDiagnostics) summary else ""
                             val result = ErrorReport.submit(
-                                errorText = if (includeDiagnostics) summary else "",
+                                errorText = errorText,
                                 operation = "support",
                                 description = description,
                                 includeLog = includeDiagnostics,
                             )
-                            status = if (result.isSuccess) s.supportSent else s.supportFailed
+                            val failure = result.exceptionOrNull() as? ReportFailure
+                            if (failure == null) {
+                                status = s.supportSent
+                            } else {
+                                // Nothing reached the relay, so the text on the clipboard is
+                                // the only copy left: hand it over before saying it failed.
+                                val text = ErrorReport.body(errorText, "support", description, includeDiagnostics)
+                                val sel = java.awt.datatransfer.StringSelection(text)
+                                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
+                                status = reportFailureText(s, failure)
+                                statusIsError = true
+                            }
                             sending = false
                         }.apply { isDaemon = true }.start()
                     },
@@ -145,6 +165,14 @@ fun SupportScreen(state: AppState, s: UiStrings) {
                 ) {
                     Text(s.supportSend)
                 }
+            }
+            if (status.isNotBlank()) {
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    status,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (statusIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         Spacer(Modifier.height(Space.sm))
